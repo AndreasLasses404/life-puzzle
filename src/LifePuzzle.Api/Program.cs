@@ -1,6 +1,8 @@
 using System.Reflection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
+using LifePuzzle.Api.Authentication;
 using LifePuzzle.Api.Endpoints;
 using LifePuzzle.Api.Extensions;
 using LifePuzzle.Application;
@@ -17,6 +19,7 @@ builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddConfiguredCors(builder.Configuration);
+builder.Services.AddFirebaseAuthentication(builder.Configuration);
 
 // Cloud Run terminates HTTPS in front of the app; trust its forwarded scheme and client IP.
 // Its proxy addresses are not fixed, so no known networks/proxies are configured.
@@ -28,7 +31,20 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 });
 
 builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "A Firebase ID token for the signed-in user.",
+    });
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = [],
+    });
+});
 
 var app = builder.Build();
 
@@ -46,8 +62,10 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseCors(CorsExtensions.FrontendPolicy);
+app.UseAuthentication();
+app.UseAuthorization();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapEndpoints();
 
 app.Run();
