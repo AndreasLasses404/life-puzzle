@@ -6,7 +6,6 @@
 
 .git/
 .github/
-.config/
 
 src/LifePuzzle.UnitTests/
 src/LifePuzzle.IntegrationTests/

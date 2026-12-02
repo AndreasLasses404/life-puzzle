@@ -86,3 +86,53 @@ dotnet ef migrations add <Name> --project src/LifePuzzle.Infrastructure --startu
 dotnet test src/LifePuzzle.UnitTests
 dotnet test src/LifePuzzle.IntegrationTests   # requires Docker (Testcontainers spins up real PostgreSQL)
 ```
+
+## Deploying to Google Cloud
+
+Target setup: the API on **Cloud Run**, PostgreSQL on **Neon**, the frontend on **Vercel**. Put Cloud Run in the same region as the Neon project.
+
+### Prerequisites
+
+- A Google Cloud project with Artifact Registry, Cloud Run and Secret Manager enabled.
+- A Neon project. Copy both connection strings and add `SSL Mode=Require;Timeout=30` to each (the timeout covers Neon waking up from idle):
+  - **pooled** (host contains `-pooler`) — used by the API,
+  - **direct** — used by migrations.
+- Secrets in Secret Manager:
+
+```bash
+printf '%s' "<pooled connection string>" | gcloud secrets create neon-pooled-connection --data-file=-
+printf '%s' "<direct connection string>" | gcloud secrets create neon-direct-connection --data-file=-
+```
+
+### Build and push the images
+
+```bash
+REPO=<region>-docker.pkg.dev/<project>/<repository>
+docker build -t $REPO/lifepuzzle-api .
+docker build --target migrations -t $REPO/lifepuzzle-migrations .
+docker push $REPO/lifepuzzle-api
+docker push $REPO/lifepuzzle-migrations
+```
+
+### Apply migrations (before each deploy that adds migrations)
+
+```bash
+gcloud run jobs deploy lifepuzzle-migrations --image $REPO/lifepuzzle-migrations --region <region> \
+  --set-secrets MIGRATIONS_CONNECTION_STRING=neon-direct-connection:latest
+gcloud run jobs execute lifepuzzle-migrations --region <region> --wait
+```
+
+Migrations never run at API startup outside Development, so several API instances can't race each other.
+
+### Deploy the API
+
+```bash
+gcloud run deploy lifepuzzle-api --image $REPO/lifepuzzle-api --region <region> --allow-unauthenticated \
+  --set-secrets ConnectionStrings__DefaultConnection=neon-pooled-connection:latest \
+  --set-env-vars Cors__AllowedOrigins__0=https://<your-app>.vercel.app
+```
+
+- `--allow-unauthenticated` only means Cloud Run itself doesn't check Google IAM; the API does its own sign-in checks.
+- The container listens on port 8080 (Cloud Run's default). Use `/health` as the startup/liveness probe; it doesn't touch the database, so probes don't keep Neon awake.
+- HTTPS is terminated by Cloud Run; the app reads `X-Forwarded-Proto`/`X-Forwarded-For` and does not redirect to HTTPS itself.
+- More frontend origins: `Cors__AllowedOrigins__1=…`, and so on. With no origins configured, browsers can't call the API cross-origin.

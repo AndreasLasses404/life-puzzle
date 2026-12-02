@@ -1,6 +1,8 @@
 using System.Reflection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using LifePuzzle.Api.Endpoints;
+using LifePuzzle.Api.Extensions;
 using LifePuzzle.Application;
 using LifePuzzle.Infrastructure;
 using LifePuzzle.Infrastructure.Persistence;
@@ -13,11 +15,24 @@ builder.Services.AddEndpoints(Assembly.GetExecutingAssembly());
 
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
+builder.Services.AddHealthChecks();
+builder.Services.AddConfiguredCors(builder.Configuration);
+
+// Cloud Run terminates HTTPS in front of the app; trust its forwarded scheme and client IP.
+// Its proxy addresses are not fixed, so no known networks/proxies are configured.
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+app.UseForwardedHeaders();
 
 if (app.Environment.IsDevelopment())
 {
@@ -30,8 +45,9 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseExceptionHandler();
-app.UseHttpsRedirection();
+app.UseCors(CorsExtensions.FrontendPolicy);
 
+app.MapHealthChecks("/health");
 app.MapEndpoints();
 
 app.Run();

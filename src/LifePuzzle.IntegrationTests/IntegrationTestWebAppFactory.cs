@@ -9,6 +9,8 @@ namespace LifePuzzle.IntegrationTests;
 
 public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    public const string AllowedOrigin = "https://app.example.com";
+
     private readonly PostgreSqlContainer _dbContainer = new PostgreSqlBuilder("postgres:16-alpine")
         .WithDatabase("life_puzzle_tests")
         .WithUsername("postgres")
@@ -18,6 +20,7 @@ public sealed class IntegrationTestWebAppFactory : WebApplicationFactory<Program
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:DefaultConnection", _dbContainer.GetConnectionString());
+        builder.UseSetting("Cors:AllowedOrigins:0", AllowedOrigin);
     }
 
     public async Task InitializeAsync()
