@@ -15,12 +15,13 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' was not found.");
 
         services.AddSingleton(TimeProvider.System);
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString, npgsql => npgsql.EnableRetryOnFailure()));
 
         services.AddScoped<IHouseholdRepository, HouseholdRepository>();
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<IMonthRepository, MonthRepository>();
         services.AddScoped<IMonthEntryRepository, MonthEntryRepository>();
+        services.AddScoped<IInvitationRepository, InvitationRepository>();
 
         return services;
     }

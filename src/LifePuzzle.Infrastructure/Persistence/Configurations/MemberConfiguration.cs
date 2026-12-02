@@ -1,4 +1,5 @@
 using LifePuzzle.Domain.Households;
+using LifePuzzle.Domain.Invitations;
 using LifePuzzle.Domain.Members;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -19,6 +20,28 @@ public sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
 
         builder.Property(m => m.CreatedAtUtc)
             .IsRequired();
+
+        builder.Property(m => m.Role)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(MemberRole.Member)
+            .HasSentinel((MemberRole)0)
+            .IsRequired();
+
+        builder.Property(m => m.UserId)
+            .HasMaxLength(Member.MaxUserIdLength);
+
+        builder.Property(m => m.UserEmail)
+            .HasMaxLength(Invitation.MaxEmailLength);
+
+        builder.Ignore(m => m.IsLinked);
+
+        // A user is at most one member per household.
+        builder.HasIndex(m => new { m.HouseholdId, m.UserId })
+            .IsUnique()
+            .HasFilter("\"UserId\" IS NOT NULL");
+
+        builder.HasIndex(m => m.UserId);
 
         builder.HasOne<Household>()
             .WithMany()

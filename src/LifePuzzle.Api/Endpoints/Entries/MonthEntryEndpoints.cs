@@ -1,3 +1,4 @@
+using LifePuzzle.Api.Endpoints.HouseholdAccess;
 using LifePuzzle.Api.Extensions;
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Queries.GetMonthEntries;
@@ -24,7 +25,9 @@ public sealed class MonthEntryEndpoints : IEndpoint
 
     private static void MapGroup(IEndpointRouteBuilder app, string resource, EntryKind kind, string singular, string plural)
     {
-        var group = app.MapGroup($"api/households/{{householdId:guid}}/months/{{monthId:guid}}/{resource}").WithTags(plural);
+        var group = app.MapGroup($"api/households/{{householdId:guid}}/months/{{monthId:guid}}/{resource}")
+            .WithTags(plural)
+            .RequireHouseholdMember();
         var getByIdRoute = $"Get{singular}ById";
 
         group.MapGet("/", (Guid householdId, Guid monthId, IGetMonthEntriesQuery query, CancellationToken cancellationToken, int page = 1, int pageSize = 20) =>

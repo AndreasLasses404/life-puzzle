@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using LifePuzzle.Contracts.Common;
+using LifePuzzle.Contracts.Members;
 using LifePuzzle.Contracts.Months;
 using LifePuzzle.Contracts.Settlements;
 
@@ -24,7 +25,9 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
 
         var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 8000m);
 
-        Assert.Equal(new[] { a.Id, b.Id }.Order(), month.ParticipantIds.Order());
+        Assert.Equal(3, month.ParticipantIds.Count); // the owner + A + B
+        Assert.Contains(a.Id, month.ParticipantIds);
+        Assert.Contains(b.Id, month.ParticipantIds);
         Assert.Equal(8000m, month.FoodBudget);
     }
 
@@ -41,13 +44,14 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
     }
 
     [Fact]
-    public async Task CreateMonth_InHouseholdWithoutMembers_ReturnsBadRequest()
+    public async Task CreateMonth_DefaultParticipants_IncludeOwner()
     {
         var household = await _client.CreateHouseholdAsync();
+        var members = await _client.GetFromJsonAsync<PagedResponse<MemberResponse>>($"/api/households/{household.Id}/members");
 
-        var response = await PostMonthAsync(household.Id, new CreateMonthRequest { Year = 2026, Month = 12 });
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(members!.Items[0].Id, Assert.Single(month.ParticipantIds));
     }
 
     [Fact]
@@ -151,9 +155,11 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
 
         var detail = await _client.GetFromJsonAsync<MonthDetailResponse>($"/api/households/{household.Id}/months/{month.Id}");
 
-        Assert.Equal(new[] { a.Id, b.Id }.Order(), detail!.ParticipantIds.Order());
-        Assert.Equal(2, detail.Settlement.Members.Count);
-        Assert.Equal(450m, detail.Settlement.FoodSharePerMember);
+        Assert.Equal(3, detail!.ParticipantIds.Count); // the owner + A + B, not C
+        Assert.Contains(a.Id, detail.ParticipantIds);
+        Assert.Contains(b.Id, detail.ParticipantIds);
+        Assert.Equal(3, detail.Settlement.Members.Count);
+        Assert.Equal(300m, detail.Settlement.FoodSharePerMember);
     }
 
     [Fact]
@@ -167,7 +173,7 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
         var settlement = await _client.GetFromJsonAsync<SettlementResponse>(
             $"/api/households/{household.Id}/months/{month.Id}/settlement");
 
-        Assert.Equal(500m, settlement!.FoodSharePerMember);
+        Assert.Equal(333.33m, settlement!.FoodSharePerMember); // the owner + A + B
         Assert.Empty(settlement.Transfers);
     }
 

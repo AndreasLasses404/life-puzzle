@@ -35,6 +35,20 @@ public class DeleteMemberServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_Owner_ReturnsIsOwner()
+    {
+        var owner = Member.CreateLinked(Guid.NewGuid(), "Owner", MemberRole.Owner, "uid", "o@example.com");
+        _memberRepository
+            .Setup(r => r.GetAsync(owner.HouseholdId, owner.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(owner);
+
+        var result = await _service.ExecuteAsync(new MemberKey(owner.HouseholdId, owner.Id), CancellationToken.None);
+
+        Assert.Equal("Member.IsOwner", result.Error!.Code);
+        _memberRepository.Verify(r => r.Remove(It.IsAny<Member>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenMemberMissing_ReturnsNotFound()
     {
         var result = await _service.ExecuteAsync(new MemberKey(_member.HouseholdId, Guid.NewGuid()), CancellationToken.None);

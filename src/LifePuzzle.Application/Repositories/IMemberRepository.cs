@@ -16,6 +16,14 @@ public interface IMemberRepository
 
     Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
 
+    /// <summary>The user's role in the household, or null when they are not a member of it.</summary>
+    Task<MemberRole?> GetRoleAsync(Guid householdId, string userId, CancellationToken cancellationToken);
+
+    /// <summary>The tracked member linked to the user in the household, if any.</summary>
+    Task<Member?> GetByUserAsync(Guid householdId, string userId, CancellationToken cancellationToken);
+
+    Task<bool> IsLinkedToEmailAsync(Guid householdId, string normalizedEmail, CancellationToken cancellationToken);
+
     Task<bool> IsParticipantInAnyMonthAsync(Guid memberId, CancellationToken cancellationToken);
 
     void Add(Member member);

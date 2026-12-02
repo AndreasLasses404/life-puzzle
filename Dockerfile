@@ -27,6 +27,24 @@ FROM build AS publish
 ARG BUILD_CONFIGURATION=Release
 RUN dotnet publish "LifePuzzle.Api.csproj" -c $BUILD_CONFIGURATION -o /app/publish --no-restore /p:UseAppHost=false
 
+# EF Core migration bundle, run as a Cloud Run job before deploying a new API revision:
+#   docker build --target migrations -t lifepuzzle-migrations .
+#   docker run -e MIGRATIONS_CONNECTION_STRING="<direct Neon connection string>" lifepuzzle-migrations
+FROM build AS migrations-build
+WORKDIR /src
+COPY .config/ .config/
+RUN dotnet tool restore
+RUN dotnet ef migrations bundle \
+    --project src/LifePuzzle.Infrastructure \
+    --startup-project src/LifePuzzle.Api \
+    --self-contained -r linux-x64 \
+    -o /app/efbundle
+
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0 AS migrations
+WORKDIR /app
+COPY --from=migrations-build /app/efbundle .
+ENTRYPOINT ["/bin/sh", "-c", "exec /app/efbundle --connection \"$MIGRATIONS_CONNECTION_STRING\""]
+
 FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .

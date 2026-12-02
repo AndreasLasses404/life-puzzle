@@ -30,7 +30,7 @@ public class MembersEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Equal("Anna B", (await updated.Content.ReadFromJsonAsync<MemberResponse>())!.Name);
 
         var list = await _client.GetFromJsonAsync<PagedResponse<MemberResponse>>($"/api/households/{household.Id}/members");
-        Assert.Equal(1, list!.TotalCount);
+        Assert.Equal(2, list!.TotalCount); // the owner + Anna
 
         Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(url)).StatusCode);
