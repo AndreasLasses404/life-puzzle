@@ -1,6 +1,116 @@
 @host = http://localhost:5212
+# Fill these in from the responses of the create requests below.
+@householdId = 00000000-0000-0000-0000-000000000000
+@memberId = 00000000-0000-0000-0000-000000000000
+@otherMemberId = 00000000-0000-0000-0000-000000000000
+@monthId = 00000000-0000-0000-0000-000000000000
+@incomeId = 00000000-0000-0000-0000-000000000000
+@expenseId = 00000000-0000-0000-0000-000000000000
 
-GET {{host}}/api/households
-Accept: application/json
+### Households
+GET {{host}}/api/households?page=1&pageSize=20
 
 ###
+POST {{host}}/api/households
+Content-Type: application/json
+
+{ "name": "Home" }
+
+###
+GET {{host}}/api/households/{{householdId}}
+
+###
+PUT {{host}}/api/households/{{householdId}}
+Content-Type: application/json
+
+{ "name": "Our home" }
+
+###
+DELETE {{host}}/api/households/{{householdId}}
+
+### Members
+GET {{host}}/api/households/{{householdId}}/members
+
+###
+POST {{host}}/api/households/{{householdId}}/members
+Content-Type: application/json
+
+{ "name": "Partner A" }
+
+###
+GET {{host}}/api/households/{{householdId}}/members/{{memberId}}
+
+###
+PUT {{host}}/api/households/{{householdId}}/members/{{memberId}}
+Content-Type: application/json
+
+{ "name": "Partner A (renamed)" }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/members/{{memberId}}
+
+### Months
+GET {{host}}/api/households/{{householdId}}/months
+
+###
+POST {{host}}/api/households/{{householdId}}/months
+Content-Type: application/json
+
+{ "year": 2026, "month": 12, "foodBudget": 8000 }
+
+###
+GET {{host}}/api/households/{{householdId}}/months/{{monthId}}
+
+###
+GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/settlement
+
+###
+PUT {{host}}/api/households/{{householdId}}/months/{{monthId}}
+Content-Type: application/json
+
+{ "foodBudget": 7500, "participantIds": ["{{memberId}}", "{{otherMemberId}}"] }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/months/{{monthId}}
+
+### Incomes
+GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes
+
+###
+POST {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes
+Content-Type: application/json
+
+{ "memberId": "{{memberId}}", "description": "Salary", "amount": 35000 }
+
+###
+GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes/{{incomeId}}
+
+###
+PUT {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes/{{incomeId}}
+Content-Type: application/json
+
+{ "memberId": "{{memberId}}", "description": "Salary", "amount": 36000 }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes/{{incomeId}}
+
+### Expenses
+GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses
+
+###
+POST {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses
+Content-Type: application/json
+
+{ "memberId": "{{memberId}}", "description": "Rent", "amount": 12000 }
+
+###
+GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses/{{expenseId}}
+
+###
+PUT {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses/{{expenseId}}
+Content-Type: application/json
+
+{ "memberId": "{{memberId}}", "description": "Rent", "amount": 12500 }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses/{{expenseId}}

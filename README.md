@@ -28,6 +28,26 @@ A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture)
 - **Incomes** and **expenses** are individual entries per participant within a month.
 - **Settlement** (computed on every read, never stored): each participant pays `foodBudget / participants` into the joint food account; `leftOver = incomes − expenses − foodShare`; transfers bring every participant to the average left-over amount (greedy, at most `n − 1` transfers, rounded to cents).
 
+## Endpoints
+
+All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Problem Details. Swagger UI documents the full contract.
+
+| Method & path | Purpose |
+|---|---|
+| `GET/POST /api/households` | list / create household |
+| `GET/PUT/DELETE /api/households/{householdId}` | read / rename / delete (cascades everything) |
+| `GET/POST /api/households/{householdId}/members` | list / add member |
+| `GET/PUT/DELETE /api/households/{householdId}/members/{memberId}` | read / rename / remove (409 if the member is in a month) |
+| `GET/POST /api/households/{householdId}/months` | list (newest first) / create (`year`, `month`, `foodBudget`, optional `participantIds` — defaults to all members) |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}` | detail with incomes, expenses and settlement / replace `foodBudget` + `participantIds` / delete |
+| `GET /api/households/{householdId}/months/{monthId}/settlement` | settlement only |
+| `GET/POST /api/households/{householdId}/months/{monthId}/incomes` | list / add income |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/incomes/{incomeId}` | read / replace / delete income |
+| `GET/POST /api/households/{householdId}/months/{monthId}/expenses` | list / add expense |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense |
+
+Try them with `src/LifePuzzle.Api/LifePuzzle.Api.http`.
+
 ## Running locally
 
 Requires the .NET 10 SDK and a PostgreSQL instance.
