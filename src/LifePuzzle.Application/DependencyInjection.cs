@@ -17,6 +17,7 @@ using LifePuzzle.Application.Services.DeleteMember;
 using LifePuzzle.Application.Services.DeleteMonth;
 using LifePuzzle.Application.Services.DeleteMonthEntry;
 using LifePuzzle.Application.Services.UpdateHousehold;
+using LifePuzzle.Application.Services.UnlinkMember;
 using LifePuzzle.Application.Services.UpdateMember;
 using LifePuzzle.Application.Services.UpdateMonth;
 using LifePuzzle.Application.Services.UpdateMonthEntry;
@@ -41,6 +42,7 @@ public static class DependencyInjection
         services.AddScoped<ICreateMemberService, CreateMemberService>();
         services.AddScoped<IUpdateMemberService, UpdateMemberService>();
         services.AddScoped<IDeleteMemberService, DeleteMemberService>();
+        services.AddScoped<IUnlinkMemberService, UnlinkMemberService>();
 
         services.AddScoped<IMonthSettlementLoader, MonthSettlementLoader>();
         services.AddScoped<IGetMonthsQuery, GetMonthsQuery>();
