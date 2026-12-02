@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LifePuzzle.Contracts.Common;
 
 namespace LifePuzzle.Contracts.Entries;
 
@@ -11,6 +12,6 @@ public sealed class CreateMonthEntryRequest
     [MaxLength(200)]
     public string Description { get; init; } = string.Empty;
 
-    [Range(typeof(decimal), "0.01", "79228162514264337593543950335", ParseLimitsInInvariantCulture = true, ConvertValueInInvariantCulture = true)]
+    [Money(AllowZero = false)]
     public decimal Amount { get; init; }
 }

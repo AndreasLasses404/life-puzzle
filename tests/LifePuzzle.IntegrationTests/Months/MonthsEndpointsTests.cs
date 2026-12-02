@@ -98,6 +98,21 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("100.005")]
+    [InlineData("10000000000000000")]
+    public async Task CreateMonth_WithFoodBudgetNotStorableAsMoney_ReturnsBadRequest(string foodBudget)
+    {
+        var household = await _client.CreateHouseholdAsync();
+        await _client.CreateMemberAsync(household.Id, "A");
+
+        var response = await PostMonthAsync(
+            household.Id,
+            new CreateMonthRequest { Year = 2026, Month = 12, FoodBudget = decimal.Parse(foodBudget, System.Globalization.CultureInfo.InvariantCulture) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task GetMonth_UnderAnotherHousehold_ReturnsNotFound()
     {

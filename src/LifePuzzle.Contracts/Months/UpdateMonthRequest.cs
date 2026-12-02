@@ -1,10 +1,11 @@
 using System.ComponentModel.DataAnnotations;
+using LifePuzzle.Contracts.Common;
 
 namespace LifePuzzle.Contracts.Months;
 
 public sealed class UpdateMonthRequest
 {
-    [Range(0, double.MaxValue)]
+    [Money]
     public decimal FoodBudget { get; init; }
 
     [Required]

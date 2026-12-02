@@ -76,6 +76,16 @@ public class HouseholdsEndpointsTests : IClassFixture<IntegrationTestWebAppFacto
     }
 
     [Fact]
+    public async Task ListHouseholds_WithHugePage_ReturnsEmptyPage()
+    {
+        var response = await _client.GetAsync($"/api/households?page={int.MaxValue}&pageSize=100");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<PagedResponse<HouseholdResponse>>();
+        Assert.Empty(body!.Items);
+    }
+
+    [Fact]
     public async Task DeleteHousehold_ReturnsNoContent_ThenNotFound()
     {
         var created = await _client.CreateHouseholdAsync();

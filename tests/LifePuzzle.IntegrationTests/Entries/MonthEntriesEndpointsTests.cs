@@ -123,6 +123,20 @@ public class MonthEntriesEndpointsTests : IClassFixture<IntegrationTestWebAppFac
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Theory]
+    [InlineData("0.015")]
+    [InlineData("100000000000000000")]
+    public async Task CreateIncome_WithAmountNotStorableAsMoney_ReturnsBadRequest(string amount)
+    {
+        var (householdId, monthId, a, _) = await SetupTwoMemberMonthAsync();
+
+        var response = await _client.PostAsJsonAsync(
+            $"/api/households/{householdId}/months/{monthId}/incomes",
+            new CreateMonthEntryRequest { MemberId = a.Id, Description = "Odd", Amount = decimal.Parse(amount, System.Globalization.CultureInfo.InvariantCulture) });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task UpdateMonth_RemovingParticipantWithEntries_ReturnsConflict()
     {

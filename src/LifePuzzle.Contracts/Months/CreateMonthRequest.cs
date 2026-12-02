@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LifePuzzle.Contracts.Common;
 
 namespace LifePuzzle.Contracts.Months;
 
@@ -10,7 +11,7 @@ public sealed class CreateMonthRequest
     [Range(1, 12)]
     public int Month { get; init; }
 
-    [Range(0, double.MaxValue)]
+    [Money]
     public decimal FoodBudget { get; init; }
 
     /// <summary>The members taking part in this month. When omitted, all current household members take part.</summary>
