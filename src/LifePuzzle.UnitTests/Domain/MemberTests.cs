@@ -40,3 +40,89 @@ public class MemberTests
         Assert.Equal("Anna B", member.Name);
     }
 }
+
+public class MemberAccountLinkTests
+{
+    [Fact]
+    public void Create_DefaultsToMemberRoleUnlinked()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Anna");
+
+        Assert.Equal(MemberRole.Member, member.Role);
+        Assert.False(member.IsLinked);
+        Assert.Null(member.UserId);
+    }
+
+    [Fact]
+    public void CreateLinked_SetsRoleAndLink()
+    {
+        var member = Member.CreateLinked(Guid.NewGuid(), "Owner", MemberRole.Owner, "uid", "Owner@Example.com");
+
+        Assert.Equal(MemberRole.Owner, member.Role);
+        Assert.Equal("uid", member.UserId);
+        Assert.Equal("owner@example.com", member.UserEmail);
+    }
+
+    [Fact]
+    public void LinkUser_SetsUserAndNormalizedEmail()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Anna");
+
+        member.LinkUser("uid", "First.Last@gmail.com");
+
+        Assert.Equal("uid", member.UserId);
+        Assert.Equal("firstlast@gmail.com", member.UserEmail);
+        Assert.True(member.IsLinked);
+    }
+
+    [Fact]
+    public void LinkUser_WhenAlreadyLinked_Throws()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Anna");
+        member.LinkUser("uid", "a@example.com");
+
+        Assert.Throws<DomainException>(() => member.LinkUser("other", "b@example.com"));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void LinkUser_WithBlankUserId_Throws(string userId)
+    {
+        Assert.Throws<DomainException>(() => Member.Create(Guid.NewGuid(), "Anna").LinkUser(userId, "a@example.com"));
+    }
+
+    [Fact]
+    public void LinkUser_WithTooLongUserId_Throws()
+    {
+        Assert.Throws<DomainException>(() =>
+            Member.Create(Guid.NewGuid(), "Anna").LinkUser(new string('u', Member.MaxUserIdLength + 1), "a@example.com"));
+    }
+
+    [Fact]
+    public void UnlinkUser_ClearsLink()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Anna");
+        member.LinkUser("uid", "a@example.com");
+
+        member.UnlinkUser();
+
+        Assert.Null(member.UserId);
+        Assert.Null(member.UserEmail);
+        Assert.False(member.IsLinked);
+    }
+
+    [Fact]
+    public void UnlinkUser_Owner_Throws()
+    {
+        var owner = Member.CreateLinked(Guid.NewGuid(), "Owner", MemberRole.Owner, "uid", "o@example.com");
+
+        Assert.Throws<DomainException>(() => owner.UnlinkUser());
+    }
+
+    [Fact]
+    public void UnlinkUser_NotLinked_Throws()
+    {
+        Assert.Throws<DomainException>(() => Member.Create(Guid.NewGuid(), "Anna").UnlinkUser());
+    }
+}
