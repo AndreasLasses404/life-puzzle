@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LifePuzzle.Api/LifePuzzle.Api.csproj" />
+    <Project Path="src/LifePuzzle.Application/LifePuzzle.Application.csproj" />
+    <Project Path="src/LifePuzzle.Contracts/LifePuzzle.Contracts.csproj" />
+    <Project Path="src/LifePuzzle.Domain/LifePuzzle.Domain.csproj" />
+    <Project Path="src/LifePuzzle.Infrastructure/LifePuzzle.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LifePuzzle.IntegrationTests/LifePuzzle.IntegrationTests.csproj" />
+    <Project Path="tests/LifePuzzle.UnitTests/LifePuzzle.UnitTests.csproj" />
+  </Folder>
+</Solution>

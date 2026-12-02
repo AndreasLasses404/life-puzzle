@@ -1,0 +1,6 @@
+@host = http://localhost:5212
+
+GET {{host}}/api/households
+Accept: application/json
+
+###
