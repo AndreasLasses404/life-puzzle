@@ -83,6 +83,6 @@ dotnet ef migrations add <Name> --project src/LifePuzzle.Infrastructure --startu
 ## Tests
 
 ```bash
-dotnet test tests/LifePuzzle.UnitTests
-dotnet test tests/LifePuzzle.IntegrationTests   # requires Docker (Testcontainers spins up real PostgreSQL)
+dotnet test src/LifePuzzle.UnitTests
+dotnet test src/LifePuzzle.IntegrationTests   # requires Docker (Testcontainers spins up real PostgreSQL)
 ```

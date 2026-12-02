@@ -64,7 +64,7 @@ Solution `LifePuzzle.slnx`:
 - `src/LifePuzzle.Application` — one query (GET) or service (POST/PUT/DELETE) per endpoint under `Queries/` and `Services/`; repository interfaces under `Repositories/`; `Result<T>` + `Error` as in the template.
 - `src/LifePuzzle.Infrastructure` — `AppDbContext`, `IEntityTypeConfiguration<T>` per entity, repositories, migrations, auditable stamping.
 - `src/LifePuzzle.Api` — one `IEndpoint` class per resource group, `ResultExtensions.ToProblem()`, Swagger, `AddValidation()`, `AddProblemDetails()`.
-- `tests/LifePuzzle.UnitTests`, `tests/LifePuzzle.IntegrationTests`.
+- `src/LifePuzzle.UnitTests`, `src/LifePuzzle.IntegrationTests`.
 
 Copy the template's common types (`Entity`, `AuditableEntity`, `DomainException`, `Result`, `Error`, `ErrorType`, `IQuery`, `IService`, `PagedRequest`, `PagedResponse`, `IEndpoint`, `EndpointExtensions`, `ResultExtensions`) and infrastructure (Dockerfile, compose, `.config/dotnet-tools.json`, `.gitignore`, `.dockerignore`) with the namespace renamed. The Products example is not carried over.
 

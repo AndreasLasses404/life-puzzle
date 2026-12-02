@@ -38,7 +38,7 @@
 **Files:**
 - Modify: `src/LifePuzzle.Api/Program.cs`, `src/LifePuzzle.Api/appsettings.json`, `src/LifePuzzle.Api/appsettings.Development.json`, `src/LifePuzzle.Infrastructure/DependencyInjection.cs`, `Dockerfile`, `README.md`
 - Create: `src/LifePuzzle.Api/Extensions/CorsExtensions.cs` (`AddConfiguredCors(this IServiceCollection, IConfiguration)`, policy name const `"Frontend"`)
-- Test: `tests/LifePuzzle.IntegrationTests/Platform/PlatformTests.cs`; modify `IntegrationTestWebAppFactory` to set `Cors:AllowedOrigins:0 = "https://app.example.com"`
+- Test: `src/LifePuzzle.IntegrationTests/Platform/PlatformTests.cs`; modify `IntegrationTestWebAppFactory` to set `Cors:AllowedOrigins:0 = "https://app.example.com"`
 
 **Interfaces:**
 - Produces: `GET /health` (anonymous); CORS policy `"Frontend"` applied globally; Dockerfile target `migrations`.
@@ -47,7 +47,7 @@
   - `Health_ReturnsOk`: `GET /health` → `200`.
   - `CorsPreflight_FromAllowedOrigin_AllowsAuthorizationHeader`: `OPTIONS /api/households` with `Origin: https://app.example.com`, `Access-Control-Request-Method: GET`, `Access-Control-Request-Headers: authorization` → response has `Access-Control-Allow-Origin: https://app.example.com`, and `Access-Control-Allow-Headers` contains `authorization` (case-insensitive).
   - `CorsPreflight_FromUnknownOrigin_HasNoAllowOrigin`: same with `Origin: https://evil.example.com` → no `Access-Control-Allow-Origin` header.
-- [ ] **Step 2: Run** `dotnet test tests/LifePuzzle.IntegrationTests --filter PlatformTests` → FAIL.
+- [ ] **Step 2: Run** `dotnet test src/LifePuzzle.IntegrationTests --filter PlatformTests` → FAIL.
 - [ ] **Step 3: Implement.**
   - `Program.cs`: remove `UseHttpsRedirection`. Configure `ForwardedHeadersOptions` with `XForwardedFor | XForwardedProto` and cleared `KnownIPNetworks`/`KnownProxies` (use whichever names .NET 10 exposes). Call `app.UseForwardedHeaders()` first. `AddConfiguredCors` + `app.UseCors("Frontend")`. `builder.Services.AddHealthChecks()` + `app.MapHealthChecks("/health")`.
   - CORS policy: `WithOrigins(origins)` from `Cors:AllowedOrigins` (empty array if missing), `WithMethods("GET","POST","PUT","DELETE")`, `WithHeaders("Authorization","Content-Type")`, no credentials.
@@ -65,8 +65,8 @@
 ### Task 2: Authentication and the current user
 
 **Files:**
-- Modify: `src/LifePuzzle.Api/LifePuzzle.Api.csproj` (add JwtBearer 10.0.15), `Program.cs`, `tests/LifePuzzle.IntegrationTests/IntegrationTestWebAppFactory.cs` (unseal it, add `protected virtual bool UseTestAuthentication => true`, set `Firebase:ProjectId = "test-project"` and `Households:CreatorEmails:0/1 = owner@example.com, wife@example.com`, override `ConfigureClient` to add the default user header)
-- Create: `src/LifePuzzle.Domain/Common/EmailAddress.cs` (moved here from Task 3 because `ICurrentUser` needs it; Task 3 adds its tests), `src/LifePuzzle.Application/Common/ICurrentUser.cs`, `src/LifePuzzle.Api/Authentication/FirebaseAuthenticationExtensions.cs` (`AddFirebaseAuthentication(this IServiceCollection, IConfiguration)`), `src/LifePuzzle.Api/Authentication/HttpContextCurrentUser.cs`, `tests/LifePuzzle.IntegrationTests/Auth/{TestAuthHandler,TestUser,RealAuthWebAppFactory,AuthenticationTests}.cs`
+- Modify: `src/LifePuzzle.Api/LifePuzzle.Api.csproj` (add JwtBearer 10.0.15), `Program.cs`, `src/LifePuzzle.IntegrationTests/IntegrationTestWebAppFactory.cs` (unseal it, add `protected virtual bool UseTestAuthentication => true`, set `Firebase:ProjectId = "test-project"` and `Households:CreatorEmails:0/1 = owner@example.com, wife@example.com`, override `ConfigureClient` to add the default user header)
+- Create: `src/LifePuzzle.Domain/Common/EmailAddress.cs` (moved here from Task 3 because `ICurrentUser` needs it; Task 3 adds its tests), `src/LifePuzzle.Application/Common/ICurrentUser.cs`, `src/LifePuzzle.Api/Authentication/FirebaseAuthenticationExtensions.cs` (`AddFirebaseAuthentication(this IServiceCollection, IConfiguration)`), `src/LifePuzzle.Api/Authentication/HttpContextCurrentUser.cs`, `src/LifePuzzle.IntegrationTests/Auth/{TestAuthHandler,TestUser,RealAuthWebAppFactory,AuthenticationTests}.cs`
 
 **Interfaces:**
 - `public static class EmailAddress { public static string Normalize(string email); }`: trim, lower-case; for domains `gmail.com`/`googlemail.com`, remove `.` and anything from `+` in the local part, and use `gmail.com`.
@@ -82,7 +82,7 @@
   - (same fixture) `Request_WithInvalidToken_Returns401`: `Authorization: Bearer not-a-jwt` → `401`.
   - (same fixture) `Health_WithoutToken_Returns200`.
   - (`IClassFixture<IntegrationTestWebAppFactory>`) `Request_FromClientWithoutUserHeader_Returns401`: a client created with the header removed → `401`.
-- [ ] **Step 2: Run** `dotnet test tests/LifePuzzle.IntegrationTests` → the new tests FAIL. All existing tests must still be green or compile-fail only because of the new files.
+- [ ] **Step 2: Run** `dotnet test src/LifePuzzle.IntegrationTests` → the new tests FAIL. All existing tests must still be green or compile-fail only because of the new files.
 - [ ] **Step 3: Implement** as specified. `Program.cs` order: `UseForwardedHeaders` → `UseExceptionHandler` → `UseCors` → `UseAuthentication` → `UseAuthorization` → map endpoints.
 - [ ] **Step 4: Run** `dotnet test LifePuzzle.slnx` → all pass. Existing tests pass because the default client is the signed-in Owner.
 - [ ] **Step 5: Commit** with `feat(auth): require Firebase sign-in on every endpoint`.
@@ -94,7 +94,7 @@
 **Files:**
 - Create: `src/LifePuzzle.Domain/Members/MemberRole.cs`, `src/LifePuzzle.Domain/Invitations/Invitation.cs`
 - Modify: `src/LifePuzzle.Domain/Members/Member.cs`
-- Test: `tests/LifePuzzle.UnitTests/Domain/{EmailAddressTests,MemberTests,InvitationTests}.cs`
+- Test: `src/LifePuzzle.UnitTests/Domain/{EmailAddressTests,MemberTests,InvitationTests}.cs`
 
 **Interfaces:**
 - `enum MemberRole { Owner = 1, Member = 2 }`
@@ -120,9 +120,9 @@
 | `Invitation.IsFor_MatchesGmailVariant` | `IsFor("firstlast@googlemail.com")` is true |
 | `Invitation.Create_WithBlankEmail_Throws` | `DomainException` |
 
-- [ ] **Step 2: Run** `dotnet test tests/LifePuzzle.UnitTests` → FAIL.
+- [ ] **Step 2: Run** `dotnet test src/LifePuzzle.UnitTests` → FAIL.
 - [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** `dotnet test tests/LifePuzzle.UnitTests` → all pass.
+- [ ] **Step 4: Run** `dotnet test src/LifePuzzle.UnitTests` → all pass.
 - [ ] **Step 5: Commit** with `feat(domain): add member roles, user links and invitations`.
 
 ---
@@ -154,7 +154,7 @@
 **Files:**
 - Modify: `Application/Common/Errors/{ErrorType,HouseholdErrors,MemberErrors}.cs`, `Api/Extensions/ResultExtensions.cs` (`Forbidden` → 403), `Contracts/Households/HouseholdResponse.cs` (+`string Role`), `Contracts/Members/MemberResponse.cs` (+`string Role`, `bool IsLinked`), `Mapping/{HouseholdMapping,MemberMapping}.cs`, `Services/CreateHousehold/*`, `Queries/GetHouseholds/*`, `Queries/GetHouseholdById/*`, `Services/DeleteMember/DeleteMemberService.cs`, the 4 endpoint classes (apply the filter), `Application/DependencyInjection.cs`, `Program.cs` (bind options)
 - Create: `Application/Common/HouseholdOptions.cs` (`sealed class HouseholdOptions { public const string SectionName = "Households"; public List<string> CreatorEmails { get; init; } = []; }`); `Application/Queries/GetHouseholdAccess/{IGetHouseholdAccessQuery,GetHouseholdAccessQuery,HouseholdAccessRequest}.cs`; `Api/Endpoints/HouseholdAccess/{HouseholdAccessFilter,RequireHouseholdOwnerAttribute,HouseholdAccessExtensions}.cs`
-- Test: `tests/LifePuzzle.UnitTests/Application/{Services/CreateHouseholdServiceTests,Queries/GetHouseholdAccessQueryTests}.cs`, `DeleteMemberServiceTests` (add a case), `tests/LifePuzzle.IntegrationTests/Auth/HouseholdAccessTests.cs`, plus updates to existing integration tests (see Step 4)
+- Test: `src/LifePuzzle.UnitTests/Application/{Services/CreateHouseholdServiceTests,Queries/GetHouseholdAccessQueryTests}.cs`, `DeleteMemberServiceTests` (add a case), `src/LifePuzzle.IntegrationTests/Auth/HouseholdAccessTests.cs`, plus updates to existing integration tests (see Step 4)
 
 **Interfaces:**
 - `ErrorType.Forbidden`. `Error.Forbidden(code, message)`. `HouseholdErrors.OwnerRequired()` and `HouseholdErrors.CreationNotAllowed()` (both Forbidden). `MemberErrors.IsOwner(Guid)` (Conflict).
@@ -202,7 +202,7 @@
 **Files:**
 - Create: `Application/Services/UnlinkMember/{IUnlinkMemberService,UnlinkMemberService}.cs`
 - Modify: `MemberErrors.cs` (+`NotLinked`), `MemberEndpoints.cs`, `Application/DependencyInjection.cs`
-- Test: `tests/LifePuzzle.UnitTests/Application/Services/UnlinkMemberServiceTests.cs`, `tests/LifePuzzle.IntegrationTests/Auth/UnlinkMemberTests.cs`
+- Test: `src/LifePuzzle.UnitTests/Application/Services/UnlinkMemberServiceTests.cs`, `src/LifePuzzle.IntegrationTests/Auth/UnlinkMemberTests.cs`
 
 **Interfaces:**
 - `IUnlinkMemberService : IService<MemberKey, Unit>`: member missing → `Member.NotFound`; owner → `Member.IsOwner`; not linked → `MemberErrors.NotLinked` (Conflict); else `member.UnlinkUser()` + save.
@@ -231,7 +231,7 @@
 **Files:**
 - Create: Contracts `Invitations/{CreateInvitationRequest,InvitationResponse,MyInvitationResponse}.cs`; Application `Common/Errors/InvitationErrors.cs`, `Mapping/InvitationMapping.cs`, use cases `GetInvitations`, `CreateInvitation`, `DeleteInvitation`, `GetMyInvitations`, `AcceptInvitation`; Api `Endpoints/Invitations/InvitationEndpoints.cs`, `Endpoints/Me/MeEndpoints.cs`
 - Modify: `Application/DependencyInjection.cs`, `ApiClientExtensions.cs` (+`InviteAsync(householdId, email, memberId?)`, +`AcceptAllInvitationsAsync()`), `MemberEndpoints`/README as needed
-- Test: `tests/LifePuzzle.UnitTests/Application/Services/{CreateInvitationServiceTests,AcceptInvitationServiceTests}.cs`, `tests/LifePuzzle.IntegrationTests/Invitations/InvitationsEndpointsTests.cs`
+- Test: `src/LifePuzzle.UnitTests/Application/Services/{CreateInvitationServiceTests,AcceptInvitationServiceTests}.cs`, `src/LifePuzzle.IntegrationTests/Invitations/InvitationsEndpointsTests.cs`
 
 **Interfaces:**
 - `CreateInvitationRequest { [Required, EmailAddress, MaxLength(320)] string Email; Guid? MemberId }`.
