@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using LifePuzzle.Application.Repositories;
 using LifePuzzle.Infrastructure.Persistence;
+using LifePuzzle.Infrastructure.Persistence.Repositories;
 
 namespace LifePuzzle.Infrastructure;
 
@@ -14,6 +16,11 @@ public static class DependencyInjection
 
         services.AddSingleton(TimeProvider.System);
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+
+        services.AddScoped<IHouseholdRepository, HouseholdRepository>();
+        services.AddScoped<IMemberRepository, MemberRepository>();
+        services.AddScoped<IMonthRepository, MonthRepository>();
+        services.AddScoped<IMonthEntryRepository, MonthEntryRepository>();
 
         return services;
     }

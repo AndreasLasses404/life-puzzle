@@ -1,5 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using LifePuzzle.Domain.Common;
+using LifePuzzle.Domain.Entries;
+using LifePuzzle.Domain.Households;
+using LifePuzzle.Domain.Members;
+using LifePuzzle.Domain.Months;
 
 namespace LifePuzzle.Infrastructure.Persistence;
 
@@ -13,6 +17,13 @@ public sealed class AppDbContext : DbContext
         _timeProvider = timeProvider;
     }
 
+    public DbSet<Household> Households => Set<Household>();
+
+    public DbSet<Member> Members => Set<Member>();
+
+    public DbSet<Month> Months => Set<Month>();
+
+    public DbSet<MonthEntry> MonthEntries => Set<MonthEntry>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
