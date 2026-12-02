@@ -87,13 +87,17 @@ public class HouseholdsEndpointsTests : IClassFixture<IntegrationTestWebAppFacto
     }
 
     [Fact]
-    public async Task DeleteHousehold_WithMembers_ReturnsNoContent()
+    public async Task DeleteHousehold_WithMembersMonthsAndEntries_ReturnsNoContent()
     {
         var household = await _client.CreateHouseholdAsync();
-        await _client.CreateMemberAsync(household.Id, "Anna");
+        var member = await _client.CreateMemberAsync(household.Id, "Anna");
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 1000m);
+        await _client.CreateEntryAsync(household.Id, month.Id, "incomes", member.Id, "Salary", 30000m);
+        await _client.CreateEntryAsync(household.Id, month.Id, "expenses", member.Id, "Rent", 10000m);
 
         var response = await _client.DeleteAsync($"/api/households/{household.Id}");
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/households/{household.Id}")).StatusCode);
     }
 }

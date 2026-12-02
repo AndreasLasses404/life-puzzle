@@ -89,7 +89,8 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         name: "FK_MonthEntries_Members_MemberId",
                         column: x => x.MemberId,
                         principalTable: "Members",
-                        principalColumn: "Id");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_MonthEntries_Months_MonthId",
                         column: x => x.MonthId,
@@ -112,7 +113,8 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         name: "FK_MonthParticipants_Members_MemberId",
                         column: x => x.MemberId,
                         principalTable: "Members",
-                        principalColumn: "Id");
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
                     table.ForeignKey(
                         name: "FK_MonthParticipants_Months_MonthId",
                         column: x => x.MonthId,

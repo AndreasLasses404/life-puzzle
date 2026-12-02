@@ -150,7 +150,7 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.HasOne("LifePuzzle.Domain.Members.Member", null)
                         .WithMany()
                         .HasForeignKey("MemberId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("LifePuzzle.Domain.Months.Month", null)
@@ -194,7 +194,7 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                             b1.HasOne("LifePuzzle.Domain.Members.Member", null)
                                 .WithMany()
                                 .HasForeignKey("MemberId")
-                                .OnDelete(DeleteBehavior.NoAction)
+                                .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
                             b1.WithOwner()

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using LifePuzzle.Contracts.Entries;
 using LifePuzzle.Contracts.Households;
 using LifePuzzle.Contracts.Members;
 using LifePuzzle.Contracts.Months;
@@ -39,6 +40,23 @@ internal static class ApiClientExtensions
             new CreateMonthRequest { Year = year, Month = month, FoodBudget = foodBudget, ParticipantIds = participantIds });
 
         return await ReadCreatedAsync<MonthResponse>(response);
+    }
+
+    /// <param name="resource">"incomes" or "expenses".</param>
+    public static async Task<MonthEntryResponse> CreateEntryAsync(
+        this HttpClient client,
+        Guid householdId,
+        Guid monthId,
+        string resource,
+        Guid memberId,
+        string description,
+        decimal amount)
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/households/{householdId}/months/{monthId}/{resource}",
+            new CreateMonthEntryRequest { MemberId = memberId, Description = description, Amount = amount });
+
+        return await ReadCreatedAsync<MonthEntryResponse>(response);
     }
 
     internal static async Task<T> ReadCreatedAsync<T>(HttpResponseMessage response)

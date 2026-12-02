@@ -37,12 +37,13 @@ public sealed class MonthConfiguration : IEntityTypeConfiguration<Month>
             participant.WithOwner().HasForeignKey("MonthId");
             participant.HasKey("MonthId", nameof(MonthParticipant.MemberId));
 
-            // NO ACTION (checked at end of statement) rather than RESTRICT, so deleting a household
-            // can cascade through months and members in a single statement.
+            // Cascade, not NO ACTION: Postgres checks a non-deferrable NO ACTION key at the end of each cascaded
+            // delete, so deleting a household would fail on Members before Months has cascaded its rows away.
+            // Deleting a member who is in a month is blocked by the application (Member.InUse).
             participant.HasOne<Member>()
                 .WithMany()
                 .HasForeignKey(p => p.MemberId)
-                .OnDelete(DeleteBehavior.NoAction);
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Navigation(m => m.Participants)

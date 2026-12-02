@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LifePuzzle.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261202184337_InitialCreate")]
+    [Migration("20261202185412_InitialCreate")]
     partial class InitialCreate
     {
         /// <inheritdoc />
@@ -153,7 +153,7 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.HasOne("LifePuzzle.Domain.Members.Member", null)
                         .WithMany()
                         .HasForeignKey("MemberId")
-                        .OnDelete(DeleteBehavior.NoAction)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.HasOne("LifePuzzle.Domain.Months.Month", null)
@@ -197,7 +197,7 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                             b1.HasOne("LifePuzzle.Domain.Members.Member", null)
                                 .WithMany()
                                 .HasForeignKey("MemberId")
-                                .OnDelete(DeleteBehavior.NoAction)
+                                .OnDelete(DeleteBehavior.Cascade)
                                 .IsRequired();
 
                             b1.WithOwner()
