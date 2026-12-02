@@ -2,12 +2,19 @@ using LifePuzzle.Application.Queries.GetHouseholdById;
 using LifePuzzle.Application.Queries.GetHouseholds;
 using LifePuzzle.Application.Queries.GetMemberById;
 using LifePuzzle.Application.Queries.GetMembers;
+using LifePuzzle.Application.Queries.GetMonthById;
+using LifePuzzle.Application.Queries.GetMonths;
+using LifePuzzle.Application.Queries.GetMonthSettlement;
 using LifePuzzle.Application.Services.CreateHousehold;
 using LifePuzzle.Application.Services.CreateMember;
+using LifePuzzle.Application.Services.CreateMonth;
 using LifePuzzle.Application.Services.DeleteHousehold;
 using LifePuzzle.Application.Services.DeleteMember;
+using LifePuzzle.Application.Services.DeleteMonth;
 using LifePuzzle.Application.Services.UpdateHousehold;
 using LifePuzzle.Application.Services.UpdateMember;
+using LifePuzzle.Application.Services.UpdateMonth;
+using LifePuzzle.Application.Settlements;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace LifePuzzle.Application;
@@ -27,6 +34,14 @@ public static class DependencyInjection
         services.AddScoped<ICreateMemberService, CreateMemberService>();
         services.AddScoped<IUpdateMemberService, UpdateMemberService>();
         services.AddScoped<IDeleteMemberService, DeleteMemberService>();
+
+        services.AddScoped<IMonthSettlementLoader, MonthSettlementLoader>();
+        services.AddScoped<IGetMonthsQuery, GetMonthsQuery>();
+        services.AddScoped<IGetMonthByIdQuery, GetMonthByIdQuery>();
+        services.AddScoped<IGetMonthSettlementQuery, GetMonthSettlementQuery>();
+        services.AddScoped<ICreateMonthService, CreateMonthService>();
+        services.AddScoped<IUpdateMonthService, UpdateMonthService>();
+        services.AddScoped<IDeleteMonthService, DeleteMonthService>();
 
         return services;
     }
