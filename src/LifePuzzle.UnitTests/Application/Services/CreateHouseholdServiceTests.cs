@@ -19,12 +19,25 @@ public class CreateHouseholdServiceTests
         _currentUser.SetupGet(u => u.UserId).Returns("owner-uid");
         _currentUser.SetupGet(u => u.Email).Returns("owner@example.com");
         _currentUser.SetupGet(u => u.DisplayName).Returns("Owner");
+        _currentUser.SetupGet(u => u.EmailVerified).Returns(true);
     }
 
     [Fact]
     public async Task ExecuteAsync_CallerNotOnAllowlist_ReturnsCreationNotAllowed()
     {
         var service = CreateService("someone.else@example.com");
+
+        var result = await service.ExecuteAsync(new CreateHouseholdRequest { Name = "Home" }, CancellationToken.None);
+
+        Assert.Equal("Household.CreationNotAllowed", result.Error!.Code);
+        _householdRepository.Verify(r => r.Add(It.IsAny<Household>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_AllowlistedEmailNotVerified_ReturnsCreationNotAllowed()
+    {
+        _currentUser.SetupGet(u => u.EmailVerified).Returns(false);
+        var service = CreateService("owner@example.com");
 
         var result = await service.ExecuteAsync(new CreateHouseholdRequest { Name = "Home" }, CancellationToken.None);
 

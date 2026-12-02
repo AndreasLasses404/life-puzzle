@@ -17,7 +17,8 @@ public sealed class CreateHouseholdService(
 {
     public async Task<Result<HouseholdResponse>> ExecuteAsync(CreateHouseholdRequest request, CancellationToken cancellationToken)
     {
-        if (!options.CreatorEmails.Select(EmailAddress.Normalize).Contains(currentUser.Email))
+        // The allowlist trusts the email, so it must be one the identity provider has verified.
+        if (!currentUser.EmailVerified || !options.CreatorEmails.Select(EmailAddress.Normalize).Contains(currentUser.Email))
         {
             return Result.Failure<HouseholdResponse>(HouseholdErrors.CreationNotAllowed());
         }

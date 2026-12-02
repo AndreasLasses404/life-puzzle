@@ -1,4 +1,6 @@
+using LifePuzzle.Application.Common.Exceptions;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using LifePuzzle.Domain.Common;
 using LifePuzzle.Domain.Entries;
 using LifePuzzle.Domain.Households;
@@ -36,14 +38,36 @@ public sealed class AppDbContext : DbContext
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         StampAuditableEntities();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException exception) when (IsConflict(exception))
+        {
+            throw ToConflict(exception);
+        }
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         StampAuditableEntities();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsConflict(exception))
+        {
+            throw ToConflict(exception);
+        }
     }
+
+    // Lost races: a unique index was hit, or a row changed/disappeared since it was read.
+    private static bool IsConflict(DbUpdateException exception) =>
+        exception is DbUpdateConcurrencyException
+        || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+
+    private static PersistenceConflictException ToConflict(DbUpdateException exception) =>
+        new("The change conflicts with a concurrent change.", exception);
 
     private void StampAuditableEntities()
     {

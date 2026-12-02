@@ -1,5 +1,6 @@
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Common.Errors;
+using LifePuzzle.Application.Common.Exceptions;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Contracts.Invitations;
@@ -39,7 +40,16 @@ public sealed class CreateInvitationService(
 
         var invitation = Invitation.Create(householdId, body.Email, body.MemberId, currentUser.UserId);
         invitationRepository.Add(invitation);
-        await invitationRepository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await invitationRepository.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // The same invitation was created concurrently (e.g. a double click); the unique index caught it.
+            return Result.Failure<InvitationResponse>(InvitationErrors.AlreadyExists());
+        }
+
         return invitation.ToResponse();
     }
 }

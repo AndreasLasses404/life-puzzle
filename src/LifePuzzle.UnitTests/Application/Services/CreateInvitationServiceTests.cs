@@ -1,4 +1,5 @@
 using LifePuzzle.Application.Common;
+using LifePuzzle.Application.Common.Exceptions;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Application.Services.CreateInvitation;
 using LifePuzzle.Contracts.Invitations;
@@ -77,6 +78,18 @@ public class CreateInvitationServiceTests
         Assert.Equal(_householdId, added!.HouseholdId);
         Assert.Equal("owner-uid", added.InvitedByUserId);
         _invitationRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ConcurrentDuplicate_ReturnsAlreadyExists()
+    {
+        _invitationRepository
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PersistenceConflictException("duplicate", new Exception()));
+
+        var result = await _service.ExecuteAsync(Command("new@example.com", null), CancellationToken.None);
+
+        Assert.Equal("Invitation.AlreadyExists", result.Error!.Code);
     }
 
     private CreateInvitationCommand Command(string email, Guid? memberId) =>

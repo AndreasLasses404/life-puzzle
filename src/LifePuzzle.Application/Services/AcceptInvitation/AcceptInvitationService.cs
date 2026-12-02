@@ -1,5 +1,6 @@
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Common.Errors;
+using LifePuzzle.Application.Common.Exceptions;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Contracts.Households;
@@ -42,8 +43,24 @@ public sealed class AcceptInvitationService(
 
         invitationRepository.Remove(invitation);
 
-        // The invitation and member repositories share the request's unit of work: one save.
-        await invitationRepository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            // The invitation and member repositories share the request's unit of work: one save.
+            await invitationRepository.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // A concurrent acceptance (another tab, a retried request) got there first. If the caller is
+            // now a member, the outcome they asked for has happened.
+            var joinedRole = await memberRepository.GetRoleAsync(household.Id, currentUser.UserId, cancellationToken);
+            if (joinedRole is null)
+            {
+                throw;
+            }
+
+            return household.ToResponse(joinedRole.Value);
+        }
+
         return household.ToResponse(role);
     }
 

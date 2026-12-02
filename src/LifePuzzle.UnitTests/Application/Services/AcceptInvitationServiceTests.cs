@@ -1,4 +1,5 @@
 using LifePuzzle.Application.Common;
+using LifePuzzle.Application.Common.Exceptions;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Application.Services.AcceptInvitation;
 using LifePuzzle.Domain.Households;
@@ -99,6 +100,35 @@ public class AcceptInvitationServiceTests
         Assert.Equal("Member", result.Value.Role);
         _memberRepository.Verify(r => r.Add(It.IsAny<Member>()), Times.Never);
         _invitationRepository.Verify(r => r.Remove(invitation), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ConcurrentAcceptanceAlreadyJoined_ReturnsHousehold()
+    {
+        var invitation = SetupInvitation("wife@example.com", memberId: null);
+        _invitationRepository
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PersistenceConflictException("conflict", new Exception()));
+        _memberRepository
+            .Setup(r => r.GetRoleAsync(_household.Id, "wife-uid", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MemberRole.Member);
+
+        var result = await _service.ExecuteAsync(invitation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(_household.Id, result.Value.Id);
+        Assert.Equal("Member", result.Value.Role);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ConflictWithoutMembership_Rethrows()
+    {
+        var invitation = SetupInvitation("wife@example.com", memberId: null);
+        _invitationRepository
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PersistenceConflictException("conflict", new Exception()));
+
+        await Assert.ThrowsAsync<PersistenceConflictException>(() => _service.ExecuteAsync(invitation.Id, CancellationToken.None));
     }
 
     private Invitation SetupInvitation(string email, Guid? memberId)
