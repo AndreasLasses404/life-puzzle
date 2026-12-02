@@ -1,23 +1,29 @@
 using LifePuzzle.Application.Queries.GetHouseholdAccess;
 using LifePuzzle.Application.Queries.GetHouseholdById;
 using LifePuzzle.Application.Queries.GetHouseholds;
+using LifePuzzle.Application.Queries.GetInvitationById;
+using LifePuzzle.Application.Queries.GetInvitations;
 using LifePuzzle.Application.Queries.GetMemberById;
 using LifePuzzle.Application.Queries.GetMembers;
 using LifePuzzle.Application.Queries.GetMonthById;
 using LifePuzzle.Application.Queries.GetMonthEntries;
 using LifePuzzle.Application.Queries.GetMonthEntryById;
-using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Queries.GetMonthSettlement;
+using LifePuzzle.Application.Queries.GetMonths;
+using LifePuzzle.Application.Queries.GetMyInvitations;
+using LifePuzzle.Application.Services.AcceptInvitation;
 using LifePuzzle.Application.Services.CreateHousehold;
+using LifePuzzle.Application.Services.CreateInvitation;
 using LifePuzzle.Application.Services.CreateMember;
 using LifePuzzle.Application.Services.CreateMonth;
 using LifePuzzle.Application.Services.CreateMonthEntry;
 using LifePuzzle.Application.Services.DeleteHousehold;
+using LifePuzzle.Application.Services.DeleteInvitation;
 using LifePuzzle.Application.Services.DeleteMember;
 using LifePuzzle.Application.Services.DeleteMonth;
 using LifePuzzle.Application.Services.DeleteMonthEntry;
-using LifePuzzle.Application.Services.UpdateHousehold;
 using LifePuzzle.Application.Services.UnlinkMember;
+using LifePuzzle.Application.Services.UpdateHousehold;
 using LifePuzzle.Application.Services.UpdateMember;
 using LifePuzzle.Application.Services.UpdateMonth;
 using LifePuzzle.Application.Services.UpdateMonthEntry;
@@ -43,6 +49,13 @@ public static class DependencyInjection
         services.AddScoped<IUpdateMemberService, UpdateMemberService>();
         services.AddScoped<IDeleteMemberService, DeleteMemberService>();
         services.AddScoped<IUnlinkMemberService, UnlinkMemberService>();
+
+        services.AddScoped<IGetInvitationsQuery, GetInvitationsQuery>();
+        services.AddScoped<IGetInvitationByIdQuery, GetInvitationByIdQuery>();
+        services.AddScoped<ICreateInvitationService, CreateInvitationService>();
+        services.AddScoped<IDeleteInvitationService, DeleteInvitationService>();
+        services.AddScoped<IGetMyInvitationsQuery, GetMyInvitationsQuery>();
+        services.AddScoped<IAcceptInvitationService, AcceptInvitationService>();
 
         services.AddScoped<IMonthSettlementLoader, MonthSettlementLoader>();
         services.AddScoped<IGetMonthsQuery, GetMonthsQuery>();

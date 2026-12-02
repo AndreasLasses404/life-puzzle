@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using LifePuzzle.Contracts.Entries;
+using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.Households;
+using LifePuzzle.Contracts.Invitations;
 using LifePuzzle.Contracts.Members;
 using LifePuzzle.Contracts.Months;
 
@@ -57,6 +59,29 @@ internal static class ApiClientExtensions
             new CreateMonthEntryRequest { MemberId = memberId, Description = description, Amount = amount });
 
         return await ReadCreatedAsync<MonthEntryResponse>(response);
+    }
+
+    public static async Task<InvitationResponse> InviteAsync(this HttpClient client, Guid householdId, string email, Guid? memberId = null)
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/households/{householdId}/invitations",
+            new CreateInvitationRequest { Email = email, MemberId = memberId });
+
+        return await ReadCreatedAsync<InvitationResponse>(response);
+    }
+
+    /// <summary>What the frontend does right after sign-in: accept every pending invitation.</summary>
+    public static async Task<IReadOnlyList<HouseholdResponse>> AcceptAllInvitationsAsync(this HttpClient client)
+    {
+        var pending = await client.GetFromJsonAsync<PagedResponse<MyInvitationResponse>>("/api/me/invitations?pageSize=100");
+        var joined = new List<HouseholdResponse>();
+        foreach (var invitation in pending!.Items)
+        {
+            var response = await client.PostAsync($"/api/me/invitations/{invitation.Id}/acceptance", content: null);
+            joined.Add(await ReadCreatedAsync<HouseholdResponse>(response));
+        }
+
+        return joined;
     }
 
     internal static async Task<T> ReadCreatedAsync<T>(HttpResponseMessage response)
