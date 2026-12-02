@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using LifePuzzle.Domain.Common;
 using LifePuzzle.Domain.Entries;
 using LifePuzzle.Domain.Households;
+using LifePuzzle.Domain.Invitations;
 using LifePuzzle.Domain.Members;
 using LifePuzzle.Domain.Months;
 
@@ -24,6 +25,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<Month> Months => Set<Month>();
 
     public DbSet<MonthEntry> MonthEntries => Set<MonthEntry>();
+
+    public DbSet<Invitation> Invitations => Set<Invitation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

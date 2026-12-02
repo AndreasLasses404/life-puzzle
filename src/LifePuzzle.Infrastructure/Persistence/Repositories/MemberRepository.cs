@@ -35,6 +35,18 @@ public sealed class MemberRepository(AppDbContext dbContext) : IMemberRepository
             .Where(m => memberIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken);
 
+    public Task<MemberRole?> GetRoleAsync(Guid householdId, string userId, CancellationToken cancellationToken) =>
+        dbContext.Members.AsNoTracking()
+            .Where(m => m.HouseholdId == householdId && m.UserId == userId)
+            .Select(m => (MemberRole?)m.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+
+    public Task<Member?> GetByUserAsync(Guid householdId, string userId, CancellationToken cancellationToken) =>
+        dbContext.Members.SingleOrDefaultAsync(m => m.HouseholdId == householdId && m.UserId == userId, cancellationToken);
+
+    public Task<bool> IsLinkedToEmailAsync(Guid householdId, string normalizedEmail, CancellationToken cancellationToken) =>
+        dbContext.Members.AnyAsync(m => m.HouseholdId == householdId && m.UserEmail == normalizedEmail, cancellationToken);
+
     public Task<bool> IsParticipantInAnyMonthAsync(Guid memberId, CancellationToken cancellationToken) =>
         dbContext.Months.AnyAsync(month => month.Participants.Any(p => p.MemberId == memberId), cancellationToken);
 
