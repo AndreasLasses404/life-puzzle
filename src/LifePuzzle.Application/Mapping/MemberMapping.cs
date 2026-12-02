@@ -1,0 +1,10 @@
+using LifePuzzle.Contracts.Members;
+using LifePuzzle.Domain.Members;
+
+namespace LifePuzzle.Application.Mapping;
+
+public static class MemberMapping
+{
+    public static MemberResponse ToResponse(this Member member) =>
+        new(member.Id, member.HouseholdId, member.Name, member.CreatedAtUtc, member.UpdatedAtUtc);
+}
