@@ -6,6 +6,7 @@ using LifePuzzle.Api.Authentication;
 using LifePuzzle.Api.Endpoints;
 using LifePuzzle.Api.Extensions;
 using LifePuzzle.Application;
+using LifePuzzle.Application.Common;
 using LifePuzzle.Infrastructure;
 using LifePuzzle.Infrastructure.Persistence;
 
@@ -20,6 +21,8 @@ builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddConfiguredCors(builder.Configuration);
 builder.Services.AddFirebaseAuthentication(builder.Configuration);
+builder.Services.AddSingleton(
+    builder.Configuration.GetSection(HouseholdOptions.SectionName).Get<HouseholdOptions>() ?? new HouseholdOptions());
 
 // Cloud Run terminates HTTPS in front of the app; trust its forwarded scheme and client IP.
 // Its proxy addresses are not fixed, so no known networks/proxies are configured.

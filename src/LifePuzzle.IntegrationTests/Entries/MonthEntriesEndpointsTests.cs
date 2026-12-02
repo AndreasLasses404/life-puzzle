@@ -174,7 +174,7 @@ public class MonthEntriesEndpointsTests : IClassFixture<IntegrationTestWebAppFac
         var a = await _client.CreateMemberAsync(household.Id, "A");
         var b = await _client.CreateMemberAsync(household.Id, "B");
         var c = await _client.CreateMemberAsync(household.Id, "C");
-        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m);
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m, [a.Id, b.Id, c.Id]);
         await _client.CreateEntryAsync(household.Id, month.Id, "incomes", a.Id, "Salary", 40000m);
         await _client.CreateEntryAsync(household.Id, month.Id, "expenses", a.Id, "Car", 4000m);
         await _client.CreateEntryAsync(household.Id, month.Id, "incomes", b.Id, "Salary", 25000m);
@@ -198,7 +198,7 @@ public class MonthEntriesEndpointsTests : IClassFixture<IntegrationTestWebAppFac
         var household = await _client.CreateHouseholdAsync();
         var a = await _client.CreateMemberAsync(household.Id, "A");
         var b = await _client.CreateMemberAsync(household.Id, "B");
-        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, foodBudget);
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, foodBudget, [a.Id, b.Id]);
         return (household.Id, month.Id, a, b);
     }
 }

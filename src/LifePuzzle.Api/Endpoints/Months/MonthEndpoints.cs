@@ -1,8 +1,9 @@
+using LifePuzzle.Api.Endpoints.HouseholdAccess;
 using LifePuzzle.Api.Extensions;
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Queries.GetMonthById;
-using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Queries.GetMonthSettlement;
+using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Services.CreateMonth;
 using LifePuzzle.Application.Services.DeleteMonth;
 using LifePuzzle.Application.Services.UpdateMonth;
@@ -16,7 +17,9 @@ public sealed class MonthEndpoints : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("api/households/{householdId:guid}/months").WithTags("Months");
+        var group = app.MapGroup("api/households/{householdId:guid}/months")
+            .WithTags("Months")
+            .RequireHouseholdMember();
 
         group.MapGet("/", GetMonthsAsync)
             .WithName("GetMonths")

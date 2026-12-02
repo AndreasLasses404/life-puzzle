@@ -1,3 +1,4 @@
+using LifePuzzle.Application.Queries.GetHouseholdAccess;
 using LifePuzzle.Application.Queries.GetHouseholdById;
 using LifePuzzle.Application.Queries.GetHouseholds;
 using LifePuzzle.Application.Queries.GetMemberById;
@@ -28,6 +29,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddScoped<IGetHouseholdAccessQuery, GetHouseholdAccessQuery>();
         services.AddScoped<IGetHouseholdsQuery, GetHouseholdsQuery>();
         services.AddScoped<IGetHouseholdByIdQuery, GetHouseholdByIdQuery>();
         services.AddScoped<ICreateHouseholdService, CreateHouseholdService>();

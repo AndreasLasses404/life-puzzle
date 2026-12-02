@@ -1,3 +1,4 @@
+using LifePuzzle.Api.Endpoints.HouseholdAccess;
 using LifePuzzle.Api.Extensions;
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Queries.GetHouseholdById;
@@ -20,7 +21,9 @@ public sealed class HouseholdEndpoints : IEndpoint
             .WithName("GetHouseholds")
             .Produces<PagedResponse<HouseholdResponse>>(StatusCodes.Status200OK);
 
-        group.MapGet("/{householdId:guid}", GetHouseholdByIdAsync)
+        var household = group.MapGroup("/{householdId:guid}").RequireHouseholdMember();
+
+        household.MapGet("", GetHouseholdByIdAsync)
             .WithName("GetHouseholdById")
             .Produces<HouseholdResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -28,16 +31,19 @@ public sealed class HouseholdEndpoints : IEndpoint
         group.MapPost("/", CreateHouseholdAsync)
             .WithName("CreateHousehold")
             .Produces<HouseholdResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesValidationProblem();
 
-        group.MapPut("/{householdId:guid}", UpdateHouseholdAsync)
+        household.MapPut("", UpdateHouseholdAsync)
             .WithName("UpdateHousehold")
+            .RequireHouseholdOwner()
             .Produces<HouseholdResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
-        group.MapDelete("/{householdId:guid}", DeleteHouseholdAsync)
+        household.MapDelete("", DeleteHouseholdAsync)
             .WithName("DeleteHousehold")
+            .RequireHouseholdOwner()
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }

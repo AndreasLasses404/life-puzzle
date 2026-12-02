@@ -3,6 +3,7 @@ using LifePuzzle.Application.Common.Errors;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Contracts.Households;
+using LifePuzzle.Domain.Members;
 
 namespace LifePuzzle.Application.Services.UpdateHousehold;
 
@@ -18,6 +19,7 @@ public sealed class UpdateHouseholdService(IHouseholdRepository householdReposit
 
         household.Rename(request.Body.Name);
         await householdRepository.SaveChangesAsync(cancellationToken);
-        return household.ToResponse();
+        // Only owners reach this service (see the household access check).
+        return household.ToResponse(MemberRole.Owner);
     }
 }

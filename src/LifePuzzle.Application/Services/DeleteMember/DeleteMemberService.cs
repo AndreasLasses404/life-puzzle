@@ -1,6 +1,7 @@
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Common.Errors;
 using LifePuzzle.Application.Repositories;
+using LifePuzzle.Domain.Members;
 
 namespace LifePuzzle.Application.Services.DeleteMember;
 
@@ -12,6 +13,11 @@ public sealed class DeleteMemberService(IMemberRepository memberRepository) : ID
         if (member is null)
         {
             return Result.Failure<Unit>(MemberErrors.NotFound(request.MemberId));
+        }
+
+        if (member.Role == MemberRole.Owner)
+        {
+            return Result.Failure<Unit>(MemberErrors.IsOwner(member.Id));
         }
 
         if (await memberRepository.IsParticipantInAnyMonthAsync(member.Id, cancellationToken))
