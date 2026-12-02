@@ -1,4 +1,6 @@
 @host = http://localhost:5212
+# A Firebase ID token for a signed-in user (see README "Calling the API locally"). Expires after an hour.
+@token = paste-a-firebase-id-token-here
 # Fill these in from the responses of the create requests below.
 @householdId = 00000000-0000-0000-0000-000000000000
 @memberId = 00000000-0000-0000-0000-000000000000
@@ -6,111 +8,172 @@
 @monthId = 00000000-0000-0000-0000-000000000000
 @incomeId = 00000000-0000-0000-0000-000000000000
 @expenseId = 00000000-0000-0000-0000-000000000000
+@invitationId = 00000000-0000-0000-0000-000000000000
 
 ### Households
 GET {{host}}/api/households?page=1&pageSize=20
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/households
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "name": "Home" }
 
 ###
 GET {{host}}/api/households/{{householdId}}
+Authorization: Bearer {{token}}
 
 ###
 PUT {{host}}/api/households/{{householdId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "name": "Our home" }
 
 ###
 DELETE {{host}}/api/households/{{householdId}}
+Authorization: Bearer {{token}}
 
 ### Members
 GET {{host}}/api/households/{{householdId}}/members
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/households/{{householdId}}/members
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "name": "Partner A" }
 
 ###
 GET {{host}}/api/households/{{householdId}}/members/{{memberId}}
+Authorization: Bearer {{token}}
 
 ###
 PUT {{host}}/api/households/{{householdId}}/members/{{memberId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "name": "Partner A (renamed)" }
 
 ###
 DELETE {{host}}/api/households/{{householdId}}/members/{{memberId}}
+Authorization: Bearer {{token}}
 
 ### Months
 GET {{host}}/api/households/{{householdId}}/months
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/households/{{householdId}}/months
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "year": 2026, "month": 12, "foodBudget": 8000 }
 
 ###
 GET {{host}}/api/households/{{householdId}}/months/{{monthId}}
+Authorization: Bearer {{token}}
 
 ###
 GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/settlement
+Authorization: Bearer {{token}}
 
 ###
 PUT {{host}}/api/households/{{householdId}}/months/{{monthId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "foodBudget": 7500, "participantIds": ["{{memberId}}", "{{otherMemberId}}"] }
 
 ###
 DELETE {{host}}/api/households/{{householdId}}/months/{{monthId}}
+Authorization: Bearer {{token}}
 
 ### Incomes
 GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "memberId": "{{memberId}}", "description": "Salary", "amount": 35000 }
 
 ###
 GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes/{{incomeId}}
+Authorization: Bearer {{token}}
 
 ###
 PUT {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes/{{incomeId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "memberId": "{{memberId}}", "description": "Salary", "amount": 36000 }
 
 ###
 DELETE {{host}}/api/households/{{householdId}}/months/{{monthId}}/incomes/{{incomeId}}
+Authorization: Bearer {{token}}
 
 ### Expenses
 GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses
+Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "memberId": "{{memberId}}", "description": "Rent", "amount": 12000 }
 
 ###
 GET {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses/{{expenseId}}
+Authorization: Bearer {{token}}
 
 ###
 PUT {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses/{{expenseId}}
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "memberId": "{{memberId}}", "description": "Rent", "amount": 12500 }
 
 ###
 DELETE {{host}}/api/households/{{householdId}}/months/{{monthId}}/expenses/{{expenseId}}
+Authorization: Bearer {{token}}
+
+###
+DELETE {{host}}/api/households/{{householdId}}/members/{{otherMemberId}}/user-link
+Authorization: Bearer {{token}}
+
+### Invitations (owner)
+GET {{host}}/api/households/{{householdId}}/invitations
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/households/{{householdId}}/invitations
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "partner@example.com", "memberId": "{{otherMemberId}}" }
+
+###
+GET {{host}}/api/households/{{householdId}}/invitations/{{invitationId}}
+Authorization: Bearer {{token}}
+
+###
+DELETE {{host}}/api/households/{{householdId}}/invitations/{{invitationId}}
+Authorization: Bearer {{token}}
+
+### Me (the invited person, signed in with the invited email)
+GET {{host}}/api/me/invitations
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/me/invitations/{{invitationId}}/acceptance
+Authorization: Bearer {{token}}
+
+### Health (no token needed)
+GET {{host}}/health

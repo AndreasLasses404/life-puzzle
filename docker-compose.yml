@@ -11,6 +11,8 @@ services:
       ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=life_puzzle;Username=postgres;Password=postgres
       # Your Firebase project id; sign-in tokens only validate against the real project.
       Firebase__ProjectId: ${FIREBASE_PROJECT_ID:-set-your-firebase-project-id}
+      # Who may create households (your Google email).
+      Households__CreatorEmails__0: ${CREATOR_EMAIL:-}
     depends_on:
       db:
         condition: service_healthy
