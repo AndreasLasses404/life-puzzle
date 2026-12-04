@@ -1,20 +1,22 @@
 using System.Net;
+using System.Net.Http.Json;
 using LifePuzzle.Contracts.GroceryLists;
+using LifePuzzle.Contracts.Pantry;
 using LifePuzzle.IntegrationTests.Auth;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 
-namespace LifePuzzle.IntegrationTests.GroceryLists;
+namespace LifePuzzle.IntegrationTests.Realtime;
 
-public class GroceryListHubTests : IClassFixture<IntegrationTestWebAppFactory>
+public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private readonly IntegrationTestWebAppFactory _factory;
     private readonly HttpClient _owner;
 
-    public GroceryListHubTests(IntegrationTestWebAppFactory factory)
+    public HouseholdHubTests(IntegrationTestWebAppFactory factory)
     {
         _factory = factory;
         _owner = factory.CreateClient();
@@ -38,6 +40,23 @@ public class GroceryListHubTests : IClassFixture<IntegrationTestWebAppFactory>
 
         await _owner.DeleteAsync($"/api/households/{household.Id}/grocery-lists/{list.Id}/items/{item.Id}");
         Assert.Equal(new GroceryItemDeletedEvent(household.Id, list.Id, item.Id), await deleted.WaitAsync(Timeout));
+    }
+
+    [Fact]
+    public async Task Member_ReceivesPantryAdjustments()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var eggs = await _owner.CreatePantryItemAsync(household.Id, "Eggs", 6m, lowStockThreshold: 2m);
+        await using var connection = await ConnectAsync(TestUser.Owner);
+        var updated = Receive<PantryItemResponse>(connection, "PantryItemUpdated");
+        await connection.InvokeAsync("JoinHousehold", household.Id);
+
+        await _owner.PostAsJsonAsync(
+            $"/api/households/{household.Id}/pantry-items/{eggs.Id}/adjustments",
+            new AdjustPantryItemRequest { Delta = -5m });
+
+        var pushed = await updated.WaitAsync(Timeout);
+        Assert.Equal((eggs.Id, 1m, true), (pushed.Id, pushed.Quantity, pushed.IsLowStock));
     }
 
     [Fact]
@@ -70,7 +89,7 @@ public class GroceryListHubTests : IClassFixture<IntegrationTestWebAppFactory>
         using var anonymous = _factory.CreateClient();
         anonymous.DefaultRequestHeaders.Remove(TestUser.HeaderName);
 
-        var response = await anonymous.PostAsync("/hubs/grocery-lists/negotiate?negotiateVersion=1", content: null);
+        var response = await anonymous.PostAsync("/hubs/households/negotiate?negotiateVersion=1", content: null);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
@@ -78,7 +97,7 @@ public class GroceryListHubTests : IClassFixture<IntegrationTestWebAppFactory>
     [Fact]
     public async Task CorsPreflight_ForHub_AllowsCredentialsAndSignalRHeaders()
     {
-        using var request = new HttpRequestMessage(HttpMethod.Options, "/hubs/grocery-lists/negotiate");
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/hubs/households/negotiate");
         request.Headers.Add("Origin", IntegrationTestWebAppFactory.AllowedOrigin);
         request.Headers.Add("Access-Control-Request-Method", "POST");
         request.Headers.Add("Access-Control-Request-Headers", "authorization,x-requested-with,x-signalr-user-agent");
@@ -97,7 +116,7 @@ public class GroceryListHubTests : IClassFixture<IntegrationTestWebAppFactory>
     private async Task<HubConnection> ConnectAsync(TestUser user)
     {
         var connection = new HubConnectionBuilder()
-            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/grocery-lists"), options =>
+            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/households"), options =>
             {
                 options.Transports = HttpTransportType.LongPolling;
                 options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
