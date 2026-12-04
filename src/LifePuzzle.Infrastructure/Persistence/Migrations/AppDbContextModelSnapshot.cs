@@ -83,6 +83,13 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<Guid?>("PantryItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("PantryQuantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)");
+
                     b.Property<string>("Quantity")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -91,6 +98,8 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("PantryItemId");
 
                     b.HasIndex("GroceryListId", "CreatedAtUtc");
 
@@ -344,6 +353,11 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .HasForeignKey("GroceryListId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("LifePuzzle.Domain.Pantry.PantryItem", null)
+                        .WithMany()
+                        .HasForeignKey("PantryItemId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryList", b =>

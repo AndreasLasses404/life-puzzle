@@ -15,6 +15,14 @@ public interface IPantryItemRepository
         int take,
         CancellationToken cancellationToken);
 
+    Task<bool> ExistsAsync(Guid householdId, Guid pantryItemId, CancellationToken cancellationToken);
+
+    /// <summary>Items at or below their low stock threshold, by name, at most <paramref name="take"/>, untracked.</summary>
+    Task<IReadOnlyList<PantryItem>> GetLowStockAsync(Guid householdId, int take, CancellationToken cancellationToken);
+
+    /// <summary>The household's tracked items among <paramref name="pantryItemIds"/>; ids from elsewhere are skipped.</summary>
+    Task<IReadOnlyList<PantryItem>> GetManyAsync(Guid householdId, IReadOnlyCollection<Guid> pantryItemIds, CancellationToken cancellationToken);
+
     void Add(PantryItem item);
 
     void Remove(PantryItem item);
