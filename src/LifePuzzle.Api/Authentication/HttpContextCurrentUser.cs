@@ -6,7 +6,7 @@ namespace LifePuzzle.Api.Authentication;
 
 public sealed class HttpContextCurrentUser(IHttpContextAccessor httpContextAccessor) : ICurrentUser
 {
-    public string UserId => Claim("sub") ?? Claim(ClaimTypes.NameIdentifier) ?? throw NotSignedIn();
+    public string UserId => SignedInUser.FindUserId() ?? throw NotSignedIn();
 
     public string Email => EmailAddress.Normalize(RawEmail);
 
@@ -23,16 +23,16 @@ public sealed class HttpContextCurrentUser(IHttpContextAccessor httpContextAcces
 
     private string RawEmail => Claim("email") ?? throw NotSignedIn();
 
-    private string? Claim(string type)
+    private ClaimsPrincipal SignedInUser
     {
-        var user = httpContextAccessor.HttpContext?.User;
-        if (user?.Identity?.IsAuthenticated != true)
+        get
         {
-            throw NotSignedIn();
+            var user = httpContextAccessor.HttpContext?.User;
+            return user?.Identity?.IsAuthenticated == true ? user : throw NotSignedIn();
         }
-
-        return user.FindFirst(type)?.Value;
     }
+
+    private string? Claim(string type) => SignedInUser.FindFirst(type)?.Value;
 
     private static InvalidOperationException NotSignedIn() =>
         new("The current user was read outside an authenticated request.");

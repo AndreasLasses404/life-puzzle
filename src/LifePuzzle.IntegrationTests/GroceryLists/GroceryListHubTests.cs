@@ -1,0 +1,118 @@
+using System.Net;
+using LifePuzzle.Contracts.GroceryLists;
+using LifePuzzle.IntegrationTests.Auth;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+
+namespace LifePuzzle.IntegrationTests.GroceryLists;
+
+public class GroceryListHubTests : IClassFixture<IntegrationTestWebAppFactory>
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private readonly IntegrationTestWebAppFactory _factory;
+    private readonly HttpClient _owner;
+
+    public GroceryListHubTests(IntegrationTestWebAppFactory factory)
+    {
+        _factory = factory;
+        _owner = factory.CreateClient();
+    }
+
+    [Fact]
+    public async Task Member_ReceivesItemChangesMadeByAnotherMember()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var list = await _owner.CreateGroceryListAsync(household.Id);
+        await _owner.InviteAsync(household.Id, TestUser.Wife.Email);
+        await _factory.CreateClientFor(TestUser.Wife).AcceptAllInvitationsAsync();
+
+        await using var wife = await ConnectAsync(TestUser.Wife);
+        var created = Receive<GroceryItemResponse>(wife, "GroceryItemCreated");
+        var deleted = Receive<GroceryItemDeletedEvent>(wife, "GroceryItemDeleted");
+        await wife.InvokeAsync("JoinHousehold", household.Id);
+
+        var item = await _owner.CreateGroceryItemAsync(household.Id, list.Id, "Milk");
+        Assert.Equal(item, await created.WaitAsync(Timeout));
+
+        await _owner.DeleteAsync($"/api/households/{household.Id}/grocery-lists/{list.Id}/items/{item.Id}");
+        Assert.Equal(new GroceryItemDeletedEvent(household.Id, list.Id, item.Id), await deleted.WaitAsync(Timeout));
+    }
+
+    [Fact]
+    public async Task Member_DoesNotReceiveOtherHouseholdsChanges()
+    {
+        var watched = await _owner.CreateHouseholdAsync();
+        var other = await _owner.CreateHouseholdAsync();
+        await using var connection = await ConnectAsync(TestUser.Owner);
+        var created = Receive<GroceryListResponse>(connection, "GroceryListCreated");
+        await connection.InvokeAsync("JoinHousehold", watched.Id);
+
+        await _owner.CreateGroceryListAsync(other.Id, "Elsewhere");
+        var mine = await _owner.CreateGroceryListAsync(watched.Id, "Mine");
+
+        Assert.Equal(mine.Id, (await created.WaitAsync(Timeout)).Id);
+    }
+
+    [Fact]
+    public async Task NonMember_CannotJoinHousehold()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        await using var friend = await ConnectAsync(TestUser.Friend);
+
+        await Assert.ThrowsAsync<HubException>(() => friend.InvokeAsync("JoinHousehold", household.Id));
+    }
+
+    [Fact]
+    public async Task Negotiate_WithoutSignIn_ReturnsUnauthorized()
+    {
+        using var anonymous = _factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Remove(TestUser.HeaderName);
+
+        var response = await anonymous.PostAsync("/hubs/grocery-lists/negotiate?negotiateVersion=1", content: null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CorsPreflight_ForHub_AllowsCredentialsAndSignalRHeaders()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, "/hubs/grocery-lists/negotiate");
+        request.Headers.Add("Origin", IntegrationTestWebAppFactory.AllowedOrigin);
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,x-requested-with,x-signalr-user-agent");
+
+        var response = await _owner.SendAsync(request);
+
+        Assert.Equal(IntegrationTestWebAppFactory.AllowedOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+        Assert.Equal("true", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Credentials")));
+        Assert.Contains("x-signalr-user-agent", string.Join(",", response.Headers.GetValues("Access-Control-Allow-Headers")), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Long polling, because the in-memory test server has no WebSocket handler for the SignalR client;
+    /// each poll carries the test user header, just as a browser's polls carry the bearer token.
+    /// </summary>
+    private async Task<HubConnection> ConnectAsync(TestUser user)
+    {
+        var connection = new HubConnectionBuilder()
+            .WithUrl(new Uri(_factory.Server.BaseAddress, "/hubs/grocery-lists"), options =>
+            {
+                options.Transports = HttpTransportType.LongPolling;
+                options.HttpMessageHandlerFactory = _ => _factory.Server.CreateHandler();
+                options.Headers[TestUser.HeaderName] = user.ToHeader();
+            })
+            .Build();
+
+        await connection.StartAsync();
+        return connection;
+    }
+
+    private static Task<T> Receive<T>(HubConnection connection, string eventName)
+    {
+        var received = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        connection.On<T>(eventName, value => received.TrySetResult(value));
+        return received.Task;
+    }
+}

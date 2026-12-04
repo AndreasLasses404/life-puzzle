@@ -1,0 +1,39 @@
+using LifePuzzle.Application.Repositories;
+using LifePuzzle.Domain.GroceryLists;
+using Microsoft.EntityFrameworkCore;
+
+namespace LifePuzzle.Infrastructure.Persistence.Repositories;
+
+public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItemRepository
+{
+    public Task<GroceryItem?> GetAsync(Guid groceryListId, Guid groceryItemId, CancellationToken cancellationToken) =>
+        dbContext.GroceryItems.SingleOrDefaultAsync(i => i.GroceryListId == groceryListId && i.Id == groceryItemId, cancellationToken);
+
+    public async Task<(IReadOnlyList<GroceryItem> Items, int TotalCount)> GetPagedAsync(Guid groceryListId, int skip, int take, CancellationToken cancellationToken)
+    {
+        var query = OrderedItems(groceryListId);
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query.Skip(skip).Take(take).ToListAsync(cancellationToken);
+
+        return (items, totalCount);
+    }
+
+    public async Task<IReadOnlyList<GroceryItem>> GetByListAsync(Guid groceryListId, CancellationToken cancellationToken) =>
+        await OrderedItems(groceryListId).ToListAsync(cancellationToken);
+
+    public Task<int> CountAsync(Guid groceryListId, CancellationToken cancellationToken) =>
+        dbContext.GroceryItems.CountAsync(i => i.GroceryListId == groceryListId, cancellationToken);
+
+    public void Add(GroceryItem item) => dbContext.GroceryItems.Add(item);
+
+    public void Remove(GroceryItem item) => dbContext.GroceryItems.Remove(item);
+
+    public Task SaveChangesAsync(CancellationToken cancellationToken) => dbContext.SaveChangesAsync(cancellationToken);
+
+    private IOrderedQueryable<GroceryItem> OrderedItems(Guid groceryListId) =>
+        dbContext.GroceryItems.AsNoTracking()
+            .Where(i => i.GroceryListId == groceryListId)
+            .OrderBy(i => i.CreatedAtUtc)
+            .ThenBy(i => i.Id);
+}

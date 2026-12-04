@@ -22,6 +22,8 @@ public static class DependencyInjection
         services.AddScoped<IMonthRepository, MonthRepository>();
         services.AddScoped<IMonthEntryRepository, MonthEntryRepository>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IGroceryListRepository, GroceryListRepository>();
+        services.AddScoped<IGroceryItemRepository, GroceryItemRepository>();
 
         return services;
     }
