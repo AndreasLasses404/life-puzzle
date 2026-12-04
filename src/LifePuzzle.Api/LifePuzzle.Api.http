@@ -9,6 +9,8 @@
 @incomeId = 00000000-0000-0000-0000-000000000000
 @expenseId = 00000000-0000-0000-0000-000000000000
 @invitationId = 00000000-0000-0000-0000-000000000000
+@groceryListId = 00000000-0000-0000-0000-000000000000
+@groceryItemId = 00000000-0000-0000-0000-000000000000
 
 ### Households
 GET {{host}}/api/households?page=1&pageSize=20
@@ -173,6 +175,50 @@ Authorization: Bearer {{token}}
 
 ###
 POST {{host}}/api/me/invitations/{{invitationId}}/acceptance
+Authorization: Bearer {{token}}
+
+### Grocery lists (any member)
+GET {{host}}/api/households/{{householdId}}/grocery-lists
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/households/{{householdId}}/grocery-lists
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Weekly shop" }
+
+###
+GET {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}
+Authorization: Bearer {{token}}
+
+###
+PUT {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Party" }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}
+Authorization: Bearer {{token}}
+
+### Grocery items
+POST {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Milk", "quantity": "2 l" }
+
+###
+PUT {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items/{{groceryItemId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Milk", "quantity": "2 l", "isChecked": true }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items/{{groceryItemId}}
 Authorization: Bearer {{token}}
 
 ### Health (no token needed)

@@ -1,3 +1,4 @@
+using LifePuzzle.Api.Realtime;
 using LifePuzzle.Application.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -34,6 +35,22 @@ public static class FirebaseAuthenticationExtensions
                     ValidateAudience = true,
                     ValidAudience = projectId,
                     ValidateLifetime = true,
+                };
+
+                // Browsers cannot set headers on a WebSocket, so the realtime hubs receive the token
+                // in the query string; only there is it accepted from that source.
+                options.Events = new JwtBearerEvents
+                {
+                    OnMessageReceived = context =>
+                    {
+                        var token = context.Request.Query["access_token"];
+                        if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments(RealtimeExtensions.HubsPath))
+                        {
+                            context.Token = token;
+                        }
+
+                        return Task.CompletedTask;
+                    },
                 };
             });
 

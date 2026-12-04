@@ -1,5 +1,6 @@
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Queries.GetHouseholdAccess;
+using LifePuzzle.Application.Queries.GetHouseholdMembership;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Domain.Members;
 using Moq;
@@ -16,7 +17,7 @@ public class GetHouseholdAccessQueryTests
     public GetHouseholdAccessQueryTests()
     {
         _currentUser.SetupGet(u => u.UserId).Returns("uid");
-        _query = new GetHouseholdAccessQuery(_memberRepository.Object, _currentUser.Object);
+        _query = new GetHouseholdAccessQuery(new GetHouseholdMembershipQuery(_memberRepository.Object), _currentUser.Object);
     }
 
     [Fact]

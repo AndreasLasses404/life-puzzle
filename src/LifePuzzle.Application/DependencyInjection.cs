@@ -1,4 +1,9 @@
+using LifePuzzle.Application.Queries.GetGroceryItemById;
+using LifePuzzle.Application.Queries.GetGroceryItems;
+using LifePuzzle.Application.Queries.GetGroceryListById;
+using LifePuzzle.Application.Queries.GetGroceryLists;
 using LifePuzzle.Application.Queries.GetHouseholdAccess;
+using LifePuzzle.Application.Queries.GetHouseholdMembership;
 using LifePuzzle.Application.Queries.GetHouseholdById;
 using LifePuzzle.Application.Queries.GetHouseholds;
 using LifePuzzle.Application.Queries.GetInvitationById;
@@ -12,17 +17,23 @@ using LifePuzzle.Application.Queries.GetMonthSettlement;
 using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Queries.GetMyInvitations;
 using LifePuzzle.Application.Services.AcceptInvitation;
+using LifePuzzle.Application.Services.CreateGroceryItem;
+using LifePuzzle.Application.Services.CreateGroceryList;
 using LifePuzzle.Application.Services.CreateHousehold;
 using LifePuzzle.Application.Services.CreateInvitation;
 using LifePuzzle.Application.Services.CreateMember;
 using LifePuzzle.Application.Services.CreateMonth;
 using LifePuzzle.Application.Services.CreateMonthEntry;
+using LifePuzzle.Application.Services.DeleteGroceryItem;
+using LifePuzzle.Application.Services.DeleteGroceryList;
 using LifePuzzle.Application.Services.DeleteHousehold;
 using LifePuzzle.Application.Services.DeleteInvitation;
 using LifePuzzle.Application.Services.DeleteMember;
 using LifePuzzle.Application.Services.DeleteMonth;
 using LifePuzzle.Application.Services.DeleteMonthEntry;
 using LifePuzzle.Application.Services.UnlinkMember;
+using LifePuzzle.Application.Services.UpdateGroceryItem;
+using LifePuzzle.Application.Services.UpdateGroceryList;
 using LifePuzzle.Application.Services.UpdateHousehold;
 using LifePuzzle.Application.Services.UpdateMember;
 using LifePuzzle.Application.Services.UpdateMonth;
@@ -36,6 +47,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddScoped<IGetHouseholdMembershipQuery, GetHouseholdMembershipQuery>();
         services.AddScoped<IGetHouseholdAccessQuery, GetHouseholdAccessQuery>();
         services.AddScoped<IGetHouseholdsQuery, GetHouseholdsQuery>();
         services.AddScoped<IGetHouseholdByIdQuery, GetHouseholdByIdQuery>();
@@ -70,6 +82,18 @@ public static class DependencyInjection
         services.AddScoped<ICreateMonthEntryService, CreateMonthEntryService>();
         services.AddScoped<IUpdateMonthEntryService, UpdateMonthEntryService>();
         services.AddScoped<IDeleteMonthEntryService, DeleteMonthEntryService>();
+
+        services.AddScoped<IGetGroceryListsQuery, GetGroceryListsQuery>();
+        services.AddScoped<IGetGroceryListByIdQuery, GetGroceryListByIdQuery>();
+        services.AddScoped<ICreateGroceryListService, CreateGroceryListService>();
+        services.AddScoped<IUpdateGroceryListService, UpdateGroceryListService>();
+        services.AddScoped<IDeleteGroceryListService, DeleteGroceryListService>();
+
+        services.AddScoped<IGetGroceryItemsQuery, GetGroceryItemsQuery>();
+        services.AddScoped<IGetGroceryItemByIdQuery, GetGroceryItemByIdQuery>();
+        services.AddScoped<ICreateGroceryItemService, CreateGroceryItemService>();
+        services.AddScoped<IUpdateGroceryItemService, UpdateGroceryItemService>();
+        services.AddScoped<IDeleteGroceryItemService, DeleteGroceryItemService>();
 
         return services;
     }

@@ -5,6 +5,7 @@ using Microsoft.OpenApi;
 using LifePuzzle.Api.Authentication;
 using LifePuzzle.Api.Endpoints;
 using LifePuzzle.Api.Extensions;
+using LifePuzzle.Api.Realtime;
 using LifePuzzle.Application;
 using LifePuzzle.Application.Common;
 using LifePuzzle.Infrastructure;
@@ -20,6 +21,7 @@ builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddConfiguredCors(builder.Configuration);
+builder.Services.AddRealtime();
 builder.Services.AddFirebaseAuthentication(builder.Configuration);
 builder.Services.AddSingleton(
     builder.Configuration.GetSection(HouseholdOptions.SectionName).Get<HouseholdOptions>() ?? new HouseholdOptions());
@@ -75,6 +77,7 @@ app.UseAuthorization();
 
 app.MapHealthChecks("/health").AllowAnonymous();
 app.MapEndpoints();
+app.MapRealtime();
 
 app.Run();
 

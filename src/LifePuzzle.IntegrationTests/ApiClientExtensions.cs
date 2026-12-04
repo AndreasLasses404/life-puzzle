@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using LifePuzzle.Contracts.Entries;
 using LifePuzzle.Contracts.Common;
+using LifePuzzle.Contracts.GroceryLists;
 using LifePuzzle.Contracts.Households;
 using LifePuzzle.Contracts.Invitations;
 using LifePuzzle.Contracts.Members;
@@ -82,6 +83,29 @@ internal static class ApiClientExtensions
         }
 
         return joined;
+    }
+
+    public static async Task<GroceryListResponse> CreateGroceryListAsync(this HttpClient client, Guid householdId, string name = "Weekly")
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/households/{householdId}/grocery-lists",
+            new CreateGroceryListRequest { Name = name });
+
+        return await ReadCreatedAsync<GroceryListResponse>(response);
+    }
+
+    public static async Task<GroceryItemResponse> CreateGroceryItemAsync(
+        this HttpClient client,
+        Guid householdId,
+        Guid groceryListId,
+        string name,
+        string? quantity = null)
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/households/{householdId}/grocery-lists/{groceryListId}/items",
+            new CreateGroceryItemRequest { Name = name, Quantity = quantity });
+
+        return await ReadCreatedAsync<GroceryItemResponse>(response);
     }
 
     internal static async Task<T> ReadCreatedAsync<T>(HttpResponseMessage response)

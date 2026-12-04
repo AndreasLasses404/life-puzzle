@@ -63,6 +63,67 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.ToTable("MonthEntries", (string)null);
                 });
 
+            modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GroceryListId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsChecked")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Quantity")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroceryListId", "CreatedAtUtc");
+
+                    b.ToTable("GroceryItems", (string)null);
+                });
+
+            modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("HouseholdId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HouseholdId", "CreatedAtUtc");
+
+                    b.ToTable("GroceryLists", (string)null);
+                });
+
             modelBuilder.Entity("LifePuzzle.Domain.Households.Household", b =>
                 {
                     b.Property<Guid>("Id")
@@ -220,6 +281,24 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.HasOne("LifePuzzle.Domain.Months.Month", null)
                         .WithMany()
                         .HasForeignKey("MonthId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryItem", b =>
+                {
+                    b.HasOne("LifePuzzle.Domain.GroceryLists.GroceryList", null)
+                        .WithMany()
+                        .HasForeignKey("GroceryListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryList", b =>
+                {
+                    b.HasOne("LifePuzzle.Domain.Households.Household", null)
+                        .WithMany()
+                        .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

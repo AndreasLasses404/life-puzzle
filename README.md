@@ -26,6 +26,7 @@ A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture)
 - **Members** belong to a household. A member is linked to a Google account once that person signs in (via an invitation); a member can also stay unlinked (e.g. a child). Each household has exactly one **owner** — its creator.
 - **Months** (one per year/month per household) hold a food budget and their own list of participants, so later membership changes don't rewrite past months.
 - **Incomes** and **expenses** are individual entries per participant within a month.
+- **Grocery lists** belong to a household; any member can create lists and add, edit, tick off or remove items. Changes are pushed live to the other members (see [Realtime updates](#realtime-updates)).
 - **Settlement** (computed on every read, never stored): each participant pays `foodBudget / participants` into the joint food account; `leftOver = incomes − expenses − foodShare`; transfers bring every participant to the average left-over amount (greedy, at most `n − 1` transfers, rounded to cents).
 
 ## Endpoints
@@ -47,6 +48,10 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 | `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/incomes/{incomeId}` | read / replace / delete income |
 | `GET/POST /api/households/{householdId}/months/{monthId}/expenses` | list / add expense |
 | `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense |
+| `GET/POST /api/households/{householdId}/grocery-lists` | list (newest first) / create (`name`) |
+| `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}` | detail with all items (oldest first, at most 500) / rename / delete (with its items) |
+| `GET/POST /api/households/{householdId}/grocery-lists/{groceryListId}/items` | list / add item (`name`, optional `quantity` such as "500 g") |
+| `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}` | read / replace (`name`, `quantity`, `isChecked`) / delete item |
 | `GET/POST /api/households/{householdId}/invitations` | list pending / invite by email (`email`, optional `memberId` of an unlinked member to become) |
 | `GET/DELETE /api/households/{householdId}/invitations/{invitationId}` | read / revoke invitation |
 | `GET /api/me/invitations` | pending invitations for the signed-in user's email |
@@ -62,6 +67,7 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 |---|---|---|
 | Read the household, members, months, entries, settlement | ✔ | ✔ |
 | Create/update/delete months, incomes, expenses | ✔ | ✔ |
+| Create/update/delete grocery lists and their items | ✔ | ✔ |
 | Rename/delete the household | | ✔ |
 | Create/rename/delete members, unlink a member's account | | ✔ |
 | List/create/revoke invitations | | ✔ |
@@ -79,6 +85,25 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 ### Calling the API locally
 
 There is deliberately no login bypass. Get an ID token from a signed-in frontend (browser console: `await firebase.auth().currentUser.getIdToken()`, or `await getAuth().currentUser.getIdToken()` with the modular SDK) and paste it into Swagger's **Authorize** button or the `@token` variable in `LifePuzzle.Api.http`. Tokens expire after an hour.
+
+## Realtime updates
+
+Grocery list changes are pushed over SignalR, so everyone looking at a list sees items appear and get ticked off without refreshing. Clients only *listen* on the hub; every change still goes through the REST endpoints above.
+
+- **Hub:** `/hubs/grocery-lists`. Connect with `@microsoft/signalr` and `accessTokenFactory: () => getIdToken()`. Browsers can't put headers on a WebSocket, so the token travels as `?access_token=`; the API accepts a query-string token only under `/hubs`.
+- **Subscribe:** after connecting (and after every reconnect) call `JoinHousehold(householdId)`, then refetch the list over REST to catch up on anything missed while disconnected. A non-member gets an error. `LeaveHousehold(householdId)` stops the events.
+- **Events** (to everyone in the household, including the member who made the change):
+
+| Event | Payload |
+|---|---|
+| `GroceryListCreated`, `GroceryListUpdated` | `GroceryListResponse` |
+| `GroceryListDeleted` | `{ householdId, groceryListId }` |
+| `GroceryItemCreated`, `GroceryItemUpdated` | `GroceryItemResponse` |
+| `GroceryItemDeleted` | `{ householdId, groceryListId, groceryItemId }` |
+
+  Created/updated payloads are the same schemas as the REST responses (generated from Swagger), so the client can upsert by `id`; receiving its own change back is harmless. Concurrent edits to the same item: last write wins.
+- **Connection lifetime:** the server closes a connection when its token expires (Firebase: one hour), so someone removed from a household stops receiving updates; use `withAutomaticReconnect()` and a fresh token. Cloud Run also ends a connection at its request timeout.
+- **One instance only.** Subscriptions live in the API process's memory, so the API must run as a single Cloud Run instance (`--max-instances 1`, below). Scaling out needs a SignalR backplane (e.g. Redis) first.
 
 ## Running locally
 
@@ -161,6 +186,7 @@ Migrations never run at API startup outside Development, so several API instance
 
 ```bash
 gcloud run deploy lifepuzzle-api --image $REPO/lifepuzzle-api --region <region> --allow-unauthenticated \
+  --max-instances 1 --timeout 3600 \
   --set-secrets ConnectionStrings__DefaultConnection=neon-pooled-connection:latest \
   --set-env-vars Firebase__ProjectId=<project-id>,Cors__AllowedOrigins__0=https://<your-app>.vercel.app,Households__CreatorEmails__0=<your-google-email>
 ```
@@ -168,4 +194,5 @@ gcloud run deploy lifepuzzle-api --image $REPO/lifepuzzle-api --region <region> 
 - `--allow-unauthenticated` only means Cloud Run itself doesn't check Google IAM; the API requires a Firebase sign-in on every request except `/health`.
 - The container listens on port 8080 (Cloud Run's default). Use `/health` as the startup/liveness probe; it doesn't touch the database, so probes don't keep Neon awake.
 - HTTPS is terminated by Cloud Run; the app reads `X-Forwarded-Proto`/`X-Forwarded-For` and does not redirect to HTTPS itself.
+- `--max-instances 1` keeps every realtime subscriber on the same instance (see [Realtime updates](#realtime-updates)); `--timeout 3600` lets a realtime connection live for the full hour its token is valid instead of Cloud Run's 5-minute default.
 - More frontend origins: `Cors__AllowedOrigins__1=…`, and so on. With no origins configured, browsers can't call the API cross-origin.

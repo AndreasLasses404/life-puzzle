@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using LifePuzzle.Domain.Common;
 using LifePuzzle.Domain.Entries;
+using LifePuzzle.Domain.GroceryLists;
 using LifePuzzle.Domain.Households;
 using LifePuzzle.Domain.Invitations;
 using LifePuzzle.Domain.Members;
@@ -29,6 +30,10 @@ public sealed class AppDbContext : DbContext
     public DbSet<MonthEntry> MonthEntries => Set<MonthEntry>();
 
     public DbSet<Invitation> Invitations => Set<Invitation>();
+
+    public DbSet<GroceryList> GroceryLists => Set<GroceryList>();
+
+    public DbSet<GroceryItem> GroceryItems => Set<GroceryItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
