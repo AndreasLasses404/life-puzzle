@@ -5,15 +5,16 @@ using Microsoft.AspNetCore.SignalR;
 namespace LifePuzzle.Api.Realtime;
 
 /// <summary>
-/// Pushes grocery list changes to the household. Clients only listen: every change is made through
-/// the REST endpoints. After connecting (and after every reconnect) a client calls
-/// <see cref="JoinHousehold"/> for the household it shows, then refetches over REST to catch up.
+/// Pushes a household's shared, frequently changing data (grocery lists, pantry) to its members.
+/// Clients only listen: every change is made through the REST endpoints. After connecting (and after
+/// every reconnect) a client calls <see cref="JoinHousehold"/> for the household it shows, then
+/// refetches over REST to catch up.
 /// </summary>
-public sealed class GroceryListHub(IGetHouseholdMembershipQuery membershipQuery) : Hub<IGroceryListClient>
+public sealed class HouseholdHub(IGetHouseholdMembershipQuery membershipQuery) : Hub<IHouseholdClient>
 {
-    public const string Path = RealtimeExtensions.HubsPath + "/grocery-lists";
+    public const string Path = RealtimeExtensions.HubsPath + "/households";
 
-    /// <summary>Start receiving the household's grocery list events. Fails unless the caller is a member.</summary>
+    /// <summary>Start receiving the household's events. Fails unless the caller is a member.</summary>
     public async Task JoinHousehold(Guid householdId)
     {
         // The hub is mapped with the authenticated fallback policy, so a user is always present.
