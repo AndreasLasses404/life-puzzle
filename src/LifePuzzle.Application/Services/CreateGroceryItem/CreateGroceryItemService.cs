@@ -3,6 +3,7 @@ using LifePuzzle.Application.Common.Errors;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Realtime;
 using LifePuzzle.Application.Repositories;
+using LifePuzzle.Application.Services.Common;
 using LifePuzzle.Contracts.GroceryLists;
 using LifePuzzle.Domain.GroceryLists;
 
@@ -11,6 +12,7 @@ namespace LifePuzzle.Application.Services.CreateGroceryItem;
 public sealed class CreateGroceryItemService(
     IGroceryListRepository listRepository,
     IGroceryItemRepository itemRepository,
+    IPantryItemRepository pantryRepository,
     IGroceryListNotifier notifier)
     : ICreateGroceryItemService
 {
@@ -28,7 +30,17 @@ public sealed class CreateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(GroceryListErrors.Full());
         }
 
-        var item = GroceryItem.Create(list.Id, request.Body.Name, request.Body.Quantity);
+        var link = await pantryRepository.ResolvePantryLinkAsync(
+            list.HouseholdId,
+            request.Body.PantryItemId,
+            request.Body.PantryQuantity,
+            cancellationToken);
+        if (link.IsFailure)
+        {
+            return Result.Failure<GroceryItemResponse>(link.Error!);
+        }
+
+        var item = GroceryItem.Create(list.Id, request.Body.Name, request.Body.Quantity, link.Value);
         itemRepository.Add(item);
         await itemRepository.SaveChangesAsync(cancellationToken);
 

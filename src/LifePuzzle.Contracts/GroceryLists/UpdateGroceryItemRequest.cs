@@ -1,8 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using LifePuzzle.Contracts.Common;
 
 namespace LifePuzzle.Contracts.GroceryLists;
 
-/// <summary>Full replacement of an item, including whether it is ticked off.</summary>
+/// <summary>Full replacement of an item, including whether it is ticked off and its pantry link (omitted = unlinked).</summary>
 public sealed class UpdateGroceryItemRequest
 {
     [Required]
@@ -13,4 +14,11 @@ public sealed class UpdateGroceryItemRequest
     public string? Quantity { get; init; }
 
     public bool IsChecked { get; init; }
+
+    /// <summary>Links the item to the pantry item it restocks when the list is put away. Omit to leave it unlinked.</summary>
+    public Guid? PantryItemId { get; init; }
+
+    /// <summary>How much to add to the linked pantry item, in its unit. Defaults to 1 when linked.</summary>
+    [Quantity(AllowZero = false)]
+    public decimal? PantryQuantity { get; init; }
 }

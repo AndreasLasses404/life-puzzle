@@ -222,6 +222,21 @@ Content-Type: application/json
 DELETE {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items/{{groceryItemId}}
 Authorization: Bearer {{token}}
 
+### Pantry <-> grocery lists
+POST {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Milk", "pantryItemId": "{{pantryItemId}}", "pantryQuantity": 2 }
+
+###
+POST {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/low-stock-imports
+Authorization: Bearer {{token}}
+
+###
+POST {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/put-aways
+Authorization: Bearer {{token}}
+
 ### Pantry (any member)
 GET {{host}}/api/households/{{householdId}}/pantry-items?lowStock=true
 Authorization: Bearer {{token}}

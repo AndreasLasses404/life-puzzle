@@ -28,6 +28,7 @@ A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture)
 - **Incomes** and **expenses** are individual entries per participant within a month.
 - **Grocery lists** belong to a household; any member can create lists and add, edit, tick off or remove items. Changes are pushed live to the other members (see [Realtime updates](#realtime-updates)).
 - **Pantry** items record what the household has at home: quantity (up to three decimals) with an optional unit, location, best-before date and low-stock threshold. An item is `isLowStock` once its quantity is at or below the threshold. Counting up or down goes through adjustments, which are safe when two members do it at once.
+- **Pantry ↔ grocery lists**: a grocery item can link to the pantry item it restocks (`pantryItemId`) with how much to add in the pantry item's unit (`pantryQuantity`, default 1). A low-stock import fills a list from the pantry; a put-away restocks the pantry from the ticked items and clears them, all in one transaction. Ticking alone never changes the pantry. `PUT` on a grocery item replaces the link too: send the link fields back to keep it. Deleting a pantry item unlinks its grocery items.
 - **Settlement** (computed on every read, never stored): each participant pays `foodBudget / participants` into the joint food account; `leftOver = incomes − expenses − foodShare`; transfers bring every participant to the average left-over amount (greedy, at most `n − 1` transfers, rounded to cents).
 
 ## Endpoints
@@ -52,7 +53,9 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 | `GET/POST /api/households/{householdId}/grocery-lists` | list (newest first) / create (`name`) |
 | `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}` | detail with all items (oldest first, at most 500) / rename / delete (with its items) |
 | `GET/POST /api/households/{householdId}/grocery-lists/{groceryListId}/items` | list / add item (`name`, optional `quantity` such as "500 g") |
-| `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}` | read / replace (`name`, `quantity`, `isChecked`) / delete item |
+| `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}` | read / replace (`name`, `quantity`, `isChecked`, `pantryItemId`, `pantryQuantity`) / delete item |
+| `POST /api/households/{householdId}/grocery-lists/{groceryListId}/low-stock-imports` | add every low-stock pantry item not yet linked on the list (linked, `pantryQuantity` 1); returns the added items |
+| `POST /api/households/{householdId}/grocery-lists/{groceryListId}/put-aways` | "we're home": linked ticked items restock the pantry, all ticked items leave the list; returns restocked pantry items and removed item ids. 409 if something changed at the same time (nothing is applied) |
 | `GET/POST /api/households/{householdId}/pantry-items` | list by name (`lowStock=true` for only items running low) / add (`name`, `quantity`, optional `unit`, `location`, `bestBefore`, `lowStockThreshold`) |
 | `GET/PUT/DELETE /api/households/{householdId}/pantry-items/{pantryItemId}` | read / replace / delete |
 | `POST /api/households/{householdId}/pantry-items/{pantryItemId}/adjustments` | add (`delta` > 0) or take (`delta` < 0); never below 0; returns the updated item. 409 if someone else changed the item at the same moment: reload and retry |
