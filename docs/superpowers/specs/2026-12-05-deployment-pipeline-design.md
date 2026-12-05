@@ -39,7 +39,7 @@ This is a shared **test environment**, not a launch. The data is test data.
 ## Constraints
 
 - **Regions:** Neon in `aws-eu-central-1` (Frankfurt), with PostgreSQL 16 to match local `docker-compose` and Testcontainers. Cloud Run, Artifact Registry and the migration job in `europe-west3` (Frankfurt).
-- **Google Cloud project:** the existing Firebase project, since every Firebase project is also a Google Cloud project. Its id is already the API's `Firebase__ProjectId`.
+- **Google Cloud project:** a separate project for the API, on a **Free Trial** billing account, so the owner can never be charged (decided by the owner on 2026-12-05, replacing "use the Firebase project"). The Firebase project stays on the free Spark plan and is only used for sign-in; its id is the separate GitHub variable `FIREBASE_PROJECT_ID`. When the trial ends the API stops until the owner decides to upgrade or move.
 - **Repository:** GitHub `AndreasLasses404/life-puzzle`.
 - **Existing pieces are reused unchanged:**
   - the Dockerfile's `final` and `migrations` targets;
@@ -109,14 +109,15 @@ This is a shared **test environment**, not a launch. The data is test data.
 
 | Variable | Example |
 |---|---|
-| `GCP_PROJECT_ID` | the Firebase project id |
+| `GCP_PROJECT_ID` | the API's Google Cloud project id |
+| `FIREBASE_PROJECT_ID` | the Firebase project id (sign-in) |
 | `GCP_REGION` | `europe-west3` |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | `projects/<number>/locations/global/workloadIdentityPools/github/providers/github` |
 | `GCP_DEPLOYER_SERVICE_ACCOUNT` | `lifepuzzle-deployer@<project>.iam.gserviceaccount.com` |
 | `CORS_ALLOWED_ORIGINS` | `https://<app>.vercel.app,http://localhost:3000` (may be empty) |
 | `HOUSEHOLD_CREATOR_EMAILS` | the owner's Google email |
 
-`Firebase__ProjectId` is set to `GCP_PROJECT_ID`, because they are the same project.
+`Firebase__ProjectId` is set from `FIREBASE_PROJECT_ID`.
 
 **The repository is public, so its Actions logs are public too** (decided by the builder). Steps read these variables through `env:` and never echo them, the generated env-vars file, or `gcloud`'s full service description. This keeps the owner's email (`HOUSEHOLD_CREATOR_EMAILS`) out of the logs.
 
@@ -128,7 +129,7 @@ A bash script (`set -euo pipefail`) that is **safe to re-run**: each step checks
 
 Steps:
 
-1. **Billing check:** Cloud Run, Artifact Registry and Secret Manager need billing enabled on the project (the Firebase Blaze plan). The usage stays within free tiers, but the account must exist. If `gcloud billing projects describe` shows billing disabled, stop with a clear message that links to the Firebase upgrade page.
+1. **Billing check:** Cloud Run, Artifact Registry and Secret Manager need billing enabled on the project (a Free Trial billing account). The usage stays within free tiers, but the account must exist. If `gcloud billing projects describe` shows billing disabled, stop with a clear message that links to the project's billing page.
 2. **Enable APIs:** `run`, `artifactregistry`, `secretmanager`, `iam`, `iamcredentials`, `sts`.
 3. **Secrets** (before the service accounts, because a permission on a secret can only be granted once the secret exists):
    - Create `neon-pooled-connection` and `neon-direct-connection` if they are missing. The script reads each value with a silent prompt (`read -s`) and stores it with `--data-file=-`, so values never appear in shell history.
