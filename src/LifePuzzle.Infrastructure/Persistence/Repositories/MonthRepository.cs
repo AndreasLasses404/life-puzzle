@@ -14,6 +14,13 @@ public sealed class MonthRepository(AppDbContext dbContext) : IMonthRepository
             m => m.HouseholdId == householdId && m.Year == year && m.MonthNumber == monthNumber,
             cancellationToken);
 
+    public Task<Month?> GetLatestAsync(Guid householdId, CancellationToken cancellationToken) =>
+        dbContext.Months.AsNoTracking()
+            .Where(m => m.HouseholdId == householdId)
+            .OrderByDescending(m => m.Year)
+            .ThenByDescending(m => m.MonthNumber)
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<(IReadOnlyList<Month> Items, int TotalCount)> GetPagedAsync(Guid householdId, int skip, int take, CancellationToken cancellationToken)
     {
         var query = dbContext.Months.AsNoTracking()

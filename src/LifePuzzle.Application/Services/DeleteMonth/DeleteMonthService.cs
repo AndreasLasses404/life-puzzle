@@ -14,6 +14,11 @@ public sealed class DeleteMonthService(IMonthRepository monthRepository) : IDele
             return Result.Failure<Unit>(MonthErrors.NotFound(request.MonthId));
         }
 
+        if (month.IsSettled)
+        {
+            return Result.Failure<Unit>(MonthErrors.Settled());
+        }
+
         monthRepository.Remove(month);
         await monthRepository.SaveChangesAsync(cancellationToken);
         return Unit.Value;

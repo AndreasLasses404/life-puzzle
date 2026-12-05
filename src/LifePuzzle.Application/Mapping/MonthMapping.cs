@@ -15,6 +15,9 @@ public static class MonthMapping
             month.MonthNumber,
             month.FoodBudget,
             month.ParticipantIds.ToList(),
+            month.Status.ToString(),
+            month.SettledAtUtc,
+            month.CopiedFromMonthId,
             month.CreatedAtUtc,
             month.UpdatedAtUtc);
 
@@ -30,6 +33,9 @@ public static class MonthMapping
             month.MonthNumber,
             month.FoodBudget,
             month.ParticipantIds.ToList(),
+            month.Status.ToString(),
+            month.SettledAtUtc,
+            month.CopiedFromMonthId,
             incomes,
             expenses,
             settlement,

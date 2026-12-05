@@ -243,6 +243,9 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CopiedFromMonthId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -256,6 +259,14 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.Property<int>("MonthNumber")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("SettledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTimeOffset?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -263,6 +274,8 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CopiedFromMonthId");
 
                     b.HasIndex("HouseholdId", "Year", "MonthNumber")
                         .IsUnique();
@@ -328,6 +341,11 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("LifePuzzle.Domain.Months.Month", b =>
                 {
+                    b.HasOne("LifePuzzle.Domain.Months.Month", null)
+                        .WithMany()
+                        .HasForeignKey("CopiedFromMonthId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("LifePuzzle.Domain.Households.Household", null)
                         .WithMany()
                         .HasForeignKey("HouseholdId")
