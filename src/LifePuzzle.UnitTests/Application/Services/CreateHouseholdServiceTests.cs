@@ -61,6 +61,7 @@ public class CreateHouseholdServiceTests
         Assert.Equal("owner-uid", owner.UserId);
         Assert.Equal("Owner", owner.Name);
         Assert.Equal(result.Value.Id, owner.HouseholdId);
+        Assert.Equal(owner.Id, result.Value.MemberId);
         _householdRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 

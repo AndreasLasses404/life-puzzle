@@ -43,6 +43,9 @@ public class InvitationsEndpointsTests : IClassFixture<IntegrationTestWebAppFact
 
         var members = await inviteeClient.GetFromJsonAsync<PagedResponse<MemberResponse>>($"/api/households/{household.Id}/members");
         var me = members!.Items.Single(m => m.Role == "Member");
+        Assert.Equal(me.Id, joined.MemberId);
+        var acceptedBody = await accepted.Content.ReadFromJsonAsync<HouseholdResponse>();
+        Assert.Equal(me.Id, acceptedBody!.MemberId);
         var month = await _owner.CreateMonthAsync(household.Id, 2026, 12, 0m);
         await inviteeClient.CreateEntryAsync(household.Id, month.Id, "expenses", me.Id, "Groceries", 100m);
     }
@@ -57,7 +60,8 @@ public class InvitationsEndpointsTests : IClassFixture<IntegrationTestWebAppFact
         var invitee = NewUser();
         await _owner.InviteAsync(household.Id, invitee.Email, placeholder.Id);
 
-        await _factory.CreateClientFor(invitee).AcceptAllInvitationsAsync();
+        var accepted = Assert.Single(await _factory.CreateClientFor(invitee).AcceptAllInvitationsAsync());
+        Assert.Equal(placeholder.Id, accepted.MemberId);
 
         var members = await _owner.GetFromJsonAsync<PagedResponse<MemberResponse>>($"/api/households/{household.Id}/members");
         Assert.Equal(2, members!.TotalCount);

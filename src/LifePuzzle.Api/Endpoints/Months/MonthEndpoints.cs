@@ -5,7 +5,9 @@ using LifePuzzle.Application.Queries.GetMonthById;
 using LifePuzzle.Application.Queries.GetMonthSettlement;
 using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Services.CreateMonth;
+using LifePuzzle.Application.Services.CreateNextMonth;
 using LifePuzzle.Application.Services.DeleteMonth;
+using LifePuzzle.Application.Services.SetMonthStatus;
 using LifePuzzle.Application.Services.UpdateMonth;
 using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.Months;
@@ -44,6 +46,13 @@ public sealed class MonthEndpoints : IEndpoint
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        group.MapPost("/next", CreateNextMonthAsync)
+            .WithName("CreateNextMonth")
+            .Produces<MonthResponse>(StatusCodes.Status201Created)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         group.MapPut("/{monthId:guid}", UpdateMonthAsync)
             .WithName("UpdateMonth")
             .Produces<MonthResponse>(StatusCodes.Status200OK)
@@ -52,10 +61,18 @@ public sealed class MonthEndpoints : IEndpoint
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
 
+        group.MapPut("/{monthId:guid}/status", SetMonthStatusAsync)
+            .WithName("SetMonthStatus")
+            .Produces<MonthResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
         group.MapDelete("/{monthId:guid}", DeleteMonthAsync)
             .WithName("DeleteMonth")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<IResult> GetMonthsAsync(
@@ -99,6 +116,28 @@ public sealed class MonthEndpoints : IEndpoint
         return result.IsSuccess
             ? Results.CreatedAtRoute("GetMonthById", new { householdId, monthId = result.Value.Id }, result.Value)
             : result.ToProblem();
+    }
+
+    private static async Task<IResult> CreateNextMonthAsync(
+        Guid householdId,
+        ICreateNextMonthService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(new CreateNextMonthCommand(householdId), cancellationToken);
+        return result.IsSuccess
+            ? Results.CreatedAtRoute("GetMonthById", new { householdId, monthId = result.Value.Id }, result.Value)
+            : result.ToProblem();
+    }
+
+    private static async Task<IResult> SetMonthStatusAsync(
+        Guid householdId,
+        Guid monthId,
+        SetMonthStatusRequest request,
+        ISetMonthStatusService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(new SetMonthStatusCommand(new MonthKey(householdId, monthId), request), cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }
 
     private static async Task<IResult> UpdateMonthAsync(

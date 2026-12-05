@@ -1,3 +1,4 @@
+using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Queries.GetGroceryItemById;
 using LifePuzzle.Application.Queries.GetGroceryItems;
 using LifePuzzle.Application.Queries.GetGroceryListById;
@@ -34,10 +35,15 @@ using LifePuzzle.Application.Services.DeleteHousehold;
 using LifePuzzle.Application.Services.DeleteInvitation;
 using LifePuzzle.Application.Services.DeleteMember;
 using LifePuzzle.Application.Services.DeleteMonth;
+using LifePuzzle.Application.Services.CreateNextMonth;
 using LifePuzzle.Application.Services.DeleteMonthEntry;
+
 using LifePuzzle.Application.Services.DeletePantryItem;
 using LifePuzzle.Application.Services.ImportLowStockItems;
 using LifePuzzle.Application.Services.PutAwayGroceryList;
+
+using LifePuzzle.Application.Services.SetMonthStatus;
+
 using LifePuzzle.Application.Services.UnlinkMember;
 using LifePuzzle.Application.Services.UpdateGroceryItem;
 using LifePuzzle.Application.Services.UpdateGroceryList;
@@ -82,9 +88,12 @@ public static class DependencyInjection
         services.AddScoped<IGetMonthByIdQuery, GetMonthByIdQuery>();
         services.AddScoped<IGetMonthSettlementQuery, GetMonthSettlementQuery>();
         services.AddScoped<ICreateMonthService, CreateMonthService>();
+        services.AddScoped<ICreateNextMonthService, CreateNextMonthService>();
         services.AddScoped<IUpdateMonthService, UpdateMonthService>();
+        services.AddScoped<ISetMonthStatusService, SetMonthStatusService>();
         services.AddScoped<IDeleteMonthService, DeleteMonthService>();
 
+        services.AddScoped<EntryWriteAccess>();
         services.AddScoped<IGetMonthEntriesQuery, GetMonthEntriesQuery>();
         services.AddScoped<IGetMonthEntryByIdQuery, GetMonthEntryByIdQuery>();
         services.AddScoped<ICreateMonthEntryService, CreateMonthEntryService>();

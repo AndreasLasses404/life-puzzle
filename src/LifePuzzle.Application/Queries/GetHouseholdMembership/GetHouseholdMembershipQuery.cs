@@ -9,9 +9,9 @@ public sealed class GetHouseholdMembershipQuery(IMemberRepository memberReposito
 {
     public async Task<Result<MemberRole>> ExecuteAsync(HouseholdMembershipRequest request, CancellationToken cancellationToken)
     {
-        var role = await memberRepository.GetRoleAsync(request.HouseholdId, request.UserId, cancellationToken);
-        return role is null
+        var membership = await memberRepository.GetMembershipAsync(request.HouseholdId, request.UserId, cancellationToken);
+        return membership is null
             ? Result.Failure<MemberRole>(HouseholdErrors.NotFound(request.HouseholdId))
-            : role.Value;
+            : membership.Role;
     }
 }

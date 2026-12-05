@@ -25,11 +25,14 @@ A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture)
 - **Households** are the isolation unit; everything lives under `/api/households/{householdId}` and only the household's members can reach it.
 - **Members** belong to a household. A member is linked to a Google account once that person signs in (via an invitation); a member can also stay unlinked (e.g. a child). Each household has exactly one **owner** — its creator.
 - **Months** (one per year/month per household) hold a food budget and their own list of participants, so later membership changes don't rewrite past months.
-- **Incomes** and **expenses** are individual entries per participant within a month.
+- A month has a **status**: `New` (just created, nothing edited), `Open` (edited, in progress) or `Settled` (locked). Every new month starts `New`; the first successful edit of the month or its incomes/expenses makes it `Open`. Any member can settle a month or reopen it (`PUT …/status`). While a month is `Settled`, changing or deleting the month or its incomes/expenses returns `409` (`Month.Settled`) until it is reopened; reading it, including its settlement, works as usual. Months that existed before statuses were introduced are `Open`.
+- The next month is created by copying the household's latest month (`POST …/months/next`): food budget, participants, incomes and expenses are copied, and the copy remembers its source in `copiedFromMonthId`.
+- **Incomes** and **expenses** are individual entries per participant within a month. Members write only their own entries; the owner can also write the entries of members nobody is linked to (e.g. a child), but not those of other linked members (`403`, `Entry.NotYourEntry`).
 - **Grocery lists** belong to a household; any member can create lists and add, edit, tick off or remove items. Changes are pushed live to the other members (see [Realtime updates](#realtime-updates)).
 - **Pantry** items record what the household has at home: quantity (up to three decimals) with an optional unit, location, best-before date and low-stock threshold. An item is `isLowStock` once its quantity is at or below the threshold. Counting up or down goes through adjustments, which are safe when two members do it at once.
 - **Pantry ↔ grocery lists**: a grocery item can link to the pantry item it restocks (`pantryItemId`) with how much to add in the pantry item's unit (`pantryQuantity`, default 1). A low-stock import fills a list from the pantry; a put-away restocks the pantry from the ticked items and clears them, all in one transaction. Ticking alone never changes the pantry. `PUT` on a grocery item replaces the link too: send the link fields back to keep it. Deleting a pantry item unlinks its grocery items.
 - **Settlement** (computed on every read, never stored): each participant pays `foodBudget / participants` into the joint food account; `leftOver = incomes − expenses − foodShare`; transfers bring every participant to the average left-over amount (greedy, at most `n − 1` transfers, rounded to cents).
+
 
 ## Endpoints
 
@@ -39,17 +42,19 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 |---|---|
 | `GET/POST /api/households` | list / create household |
 | `GET/PUT/DELETE /api/households/{householdId}` | read / rename / delete (cascades everything) |
-| `GET /api/households` | only households the caller is a member of, with the caller's `role` |
+| `GET /api/households` | only households the caller is a member of, with the caller's `role` and own `memberId` (every household response carries both) |
 | `GET/POST /api/households/{householdId}/members` | list / add member |
 | `GET/PUT/DELETE /api/households/{householdId}/members/{memberId}` | read / rename / remove (409 if the member is in a month, or is the owner) |
 | `DELETE /api/households/{householdId}/members/{memberId}/user-link` | remove that person's access; the member and their history stay |
 | `GET/POST /api/households/{householdId}/months` | list (newest first) / create (`year`, `month`, `foodBudget`, optional `participantIds` — defaults to all members) |
-| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}` | detail with incomes, expenses and settlement / replace `foodBudget` + `participantIds` / delete |
+| `POST /api/households/{householdId}/months/next` | no body; create the calendar month after the latest month as a copy of it (food budget, participants, incomes, expenses): `201` with status `New` and `copiedFromMonthId`; `409` (`Month.NoPreviousMonth`) when the household has no months, `400` past 2100-12 |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}` | detail with `status`, `settledAtUtc`, `copiedFromMonthId`, incomes, expenses and settlement / replace `foodBudget` + `participantIds` / delete (`PUT` and `DELETE` return `409` `Month.Settled` while the month is Settled) |
+| `PUT /api/households/{householdId}/months/{monthId}/status` | `{ "status": "Settled" }` marks the month's transfers as done and locks it (`settledAtUtc` is set); `{ "status": "Open" }` reopens it. Any other status, including `New`, is `400` |
 | `GET /api/households/{householdId}/months/{monthId}/settlement` | settlement only |
-| `GET/POST /api/households/{householdId}/months/{monthId}/incomes` | list / add income |
-| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/incomes/{incomeId}` | read / replace / delete income |
-| `GET/POST /api/households/{householdId}/months/{monthId}/expenses` | list / add expense |
-| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense |
+| `GET/POST /api/households/{householdId}/months/{monthId}/incomes` | list / add income (own entries; the owner also for unlinked members; `409` `Month.Settled` while Settled) |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/incomes/{incomeId}` | read / replace / delete income (same rules) |
+| `GET/POST /api/households/{householdId}/months/{monthId}/expenses` | list / add expense (same rules) |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense (same rules) |
 | `GET/POST /api/households/{householdId}/grocery-lists` | list (newest first) / create (`name`) |
 | `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}` | detail with all items (oldest first, at most 500) / rename / delete (with its items) |
 | `GET/POST /api/households/{householdId}/grocery-lists/{groceryListId}/items` | list / add item (`name`, optional `quantity` such as "500 g") |
@@ -73,7 +78,8 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 | Action | Member | Owner |
 |---|---|---|
 | Read the household, members, months, entries, settlement | ✔ | ✔ |
-| Create/update/delete months, incomes, expenses | ✔ | ✔ |
+| Create/update/delete months, create the next month (`/months/next`), settle/reopen a month (`PUT …/status`) | ✔ | ✔ |
+| Create/update/delete incomes, expenses | your own entries only | your own entries, plus those of unlinked members |
 | Create/update/delete grocery lists and their items | ✔ | ✔ |
 | Create/update/adjust/delete pantry items | ✔ | ✔ |
 | Rename/delete the household | | ✔ |
@@ -81,6 +87,7 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 | List/create/revoke invitations | | ✔ |
 
 - Not a member → `404` (the household "doesn't exist" for you). Member attempting an owner action → `403`.
+- Entry writes are checked in this order: `404` (month or entry missing), `403` `Entry.NotYourEntry` (on update both the entry's current member and the requested member must be allowed), `409` `Month.Settled`, then the participant validation (`400`). Reading entries is open to every member.
 - **Creating households** is limited to the emails in `Households:CreatorEmails` (e.g. `Households__CreatorEmails__0=you@gmail.com`); empty means nobody. Invited people don't need to be on the list.
 - **Invitations** are by email. After sign-in the frontend calls `GET /api/me/invitations` and `POST …/{invitationId}/acceptance` for each, so the invited person is simply in. Gmail addresses match regardless of dots, `+suffix` or `googlemail.com`.
 
@@ -157,52 +164,168 @@ dotnet test src/LifePuzzle.IntegrationTests   # requires Docker (Testcontainers 
 
 ## Deploying to Google Cloud
 
-Target setup: the API on **Cloud Run**, PostgreSQL on **Neon**, the frontend on **Vercel**. Put Cloud Run in the same region as the Neon project.
+The API runs on **Cloud Run** (`europe-west3`, Frankfurt), PostgreSQL on **Neon** (`aws-eu-central-1`, Frankfurt), the frontend on **Vercel**. Both backends are in Frankfurt because every query crosses between them.
 
-### Prerequisites
+### How it works
 
-- A Google Cloud project with Artifact Registry, Cloud Run and Secret Manager enabled.
-- A Neon project. Copy both connection strings and add `SSL Mode=Require;Timeout=30` to each (the timeout covers Neon waking up from idle):
-  - **pooled** (host contains `-pooler`) — used by the API,
-  - **direct** — used by migrations.
-- Secrets in Secret Manager:
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on every pull request and every push to `main` ([Actions tab](https://github.com/AndreasLasses404/life-puzzle/actions)):
+
+1. **test** (pull requests and `main`): build, unit and integration tests, shellcheck and the tests for the `deploy/` scripts.
+2. **deploy** (`main` only, after `test`):
+   1. Builds and pushes both images, tagged with the commit SHA.
+   2. Runs the migrations as the Cloud Run job `lifepuzzle-migrations`, using Neon's direct connection.
+   3. Deploys a new revision of the `lifepuzzle-api` service.
+
+   If the migrations fail, the API isn't deployed.
+
+GitHub signs in to Google Cloud without a stored key (Workload Identity Federation). Only this repository's `main` branch can do so, and only as the `lifepuzzle-deployer` service account. That account can push images and deploy, but can't read any secret.
+
+| Identity | Can |
+|---|---|
+| `lifepuzzle-api` (service runtime) | read secret `neon-pooled-connection` |
+| `lifepuzzle-migrations` (job runtime) | read secret `neon-direct-connection` |
+| `lifepuzzle-deployer` (GitHub Actions) | push to Artifact Registry `lifepuzzle`, administer Cloud Run, run as the two accounts above |
+| Neon role `lifepuzzle_app` (the API) | read and write data; no schema changes |
+| Neon owner role (migrations) | everything |
+
+Migrations never run at API startup outside Development, so API instances can't race each other.
+
+### First-time setup
+
+Do these steps once, in this order, in a WSL terminal in the repository folder (`cd /mnt/c/Users/dewen/projects/life-puzzle`). Passwords and connection strings are typed into hidden prompts or kept in a temporary note. They never go into the repository or a chat.
+
+**Two Google projects, on purpose.** The API runs in its **own Google Cloud project** on a **Free Trial** billing account. A trial account is never charged: when its 90 days or $300 of credit run out, the project simply stops unless you choose to upgrade it. The **Firebase project** is used only for sign-in and stays on the free Spark plan. The API checks Firebase sign-in tokens without needing the two projects to be linked.
+
+#### 1. Database user for the API (Neon, about 5 min)
+
+The API doesn't use Neon's owner account. It uses a user called `lifepuzzle_app`, which can read and write data but can't drop tables.
+
+1. **Get the owner's connection URL.** Neon console → project `dark-hall-55514234` → **Connect**. Set:
+   - branch `production`;
+   - database `life-puzzle`;
+   - role `neondb_owner` (or whichever owner role it lists);
+   - **Connection pooling off**.
+
+   Copy the `postgresql://…` URL it shows. Also check that **Settings** shows region AWS Frankfurt (`aws-eu-central-1`) and Postgres 16.
+2. **Run the setup script:**
+
+   ```bash
+   APP_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+   echo "$APP_PASSWORD"
+   docker run --rm -i postgres:16-alpine psql "<the URL you copied>" -v app_password="$APP_PASSWORD" -f - < deploy/neon-setup.sql
+   ```
+
+   - The first line makes up a random password; the second prints it. **Save it in your password manager** as "Neon lifepuzzle_app".
+   - The last line runs [`deploy/neon-setup.sql`](deploy/neon-setup.sql). It prints lines like `CREATE ROLE` and `GRANT`, and no `ERROR`.
+   - You can run it again at any time; running it with a new password changes the password. Tables that later migrations create are granted to `lifepuzzle_app` automatically.
+
+#### 2. Two connection strings (Neon, about 5 min)
+
+Put these in a temporary note; you'll paste them in step 4 and then delete the note. In the **Connect** dialog, switch the snippet dropdown to **.NET**, because the API needs the `Host=…;Database=…;` form, not the URL.
+
+- **A. Direct, used by migrations:**
+  - Settings: pooling **off**, the owner role.
+  - Copy the .NET string, then add `;Timeout=30` to the end.
+- **B. Pooled, used by the API:**
+  - Settings: pooling **on** (the host now contains `-pooler`).
+  - Copy the .NET string. Change `Username=` to `lifepuzzle_app`, and set `Password=` to the password from step 1.
+  - Add `;Timeout=30` to the end.
+
+If a string doesn't already contain `SSL Mode`, also add `;SSL Mode=Require`. The timeout covers Neon waking up after being idle.
+
+#### 3. Google Cloud project on the Free Trial (about 5 min)
+
+1. Open https://console.cloud.google.com.
+   - If you've never used Google Cloud, accept the **Free Trial** offer. It asks for a card to verify your identity; that's a temporary hold, not a charge.
+   - **Don't click "Activate full account"**. Staying on the trial is what guarantees no charges.
+2. Create a new project, for example named `life-puzzle-api` (project picker at the top → **New project**). Write down its **Project ID**.
+3. Check that the project uses the trial billing account: **Billing** in the left menu should show "My Billing Account" (the trial). If it says the project has no billing account, choose **Link a billing account** and pick the trial account.
+
+#### 4. Set up the Google Cloud project (about 10 min)
+
+You need your **Firebase** project id too. It's in the Firebase console → ⚙️ **Project settings** → **Project ID**, and it's the same value as `FIREBASE_PROJECT_ID` in your `.env`.
 
 ```bash
-printf '%s' "<pooled connection string>" | gcloud secrets create neon-pooled-connection --data-file=-
-printf '%s' "<direct connection string>" | gcloud secrets create neon-direct-connection --data-file=-
+gcloud auth login
+gcloud config set project <the new project's id>
+FIREBASE_PROJECT_ID=<your Firebase project id> deploy/bootstrap.sh
 ```
 
-### Build and push the images
+- `gcloud auth login` opens a browser; sign in with the Google account you used in step 3.
+- [`deploy/bootstrap.sh`](deploy/bootstrap.sh) asks three things:
 
-```bash
-REPO=<region>-docker.pkg.dev/<project>/<repository>
-docker build -t $REPO/lifepuzzle-api .
-docker build --target migrations -t $REPO/lifepuzzle-migrations .
-docker push $REPO/lifepuzzle-api
-docker push $REPO/lifepuzzle-migrations
-```
+  | Prompt | Answer |
+  |---|---|
+  | `Paste neon-pooled-connection` | string **B**. Nothing appears as you paste; that's intentional. Press Enter. |
+  | `Paste neon-direct-connection` | string **A**, then Enter. |
+  | `Create the GitHub environment and set these variables with gh?` | `y` |
 
-### Apply migrations (before each deploy that adds migrations)
+- Everything else is automatic. It prints `+ created …` or `✓ exists …` lines for each step:
+  - billing check;
+  - APIs;
+  - secrets;
+  - image repository, which keeps the 10 most recent versions of each image;
+  - service accounts and their permissions;
+  - the keyless sign-in GitHub uses to deploy.
+- It never prints your passwords. It can be re-run; when it asks whether to add a new version of an existing secret, answer `N` unless you're changing it.
 
-```bash
-gcloud run jobs deploy lifepuzzle-migrations --image $REPO/lifepuzzle-migrations --region <region> \
-  --set-secrets MIGRATIONS_CONNECTION_STRING=neon-direct-connection:latest
-gcloud run jobs execute lifepuzzle-migrations --region <region> --wait
-```
+Now delete the temporary note from step 2.
 
-Migrations never run at API startup outside Development, so several API instances can't race each other.
+#### 5. Two settings in GitHub (about 3 min)
 
-### Deploy the API
+Go to https://github.com/AndreasLasses404/life-puzzle/settings/environments → **production**. Step 4 created it, and it only allows deploys from `main`.
 
-```bash
-gcloud run deploy lifepuzzle-api --image $REPO/lifepuzzle-api --region <region> --allow-unauthenticated \
-  --max-instances 1 --timeout 3600 \
-  --set-secrets ConnectionStrings__DefaultConnection=neon-pooled-connection:latest \
-  --set-env-vars Firebase__ProjectId=<project-id>,Cors__AllowedOrigins__0=https://<your-app>.vercel.app,Households__CreatorEmails__0=<your-google-email>
-```
+- **Environment secrets → Add secret:**
+  - name `HOUSEHOLD_CREATOR_EMAILS`;
+  - value: your Google email (comma-separate several). These people may create households.
+  - It's a secret, not a variable, because the repository's Actions logs are public and GitHub masks secrets as `***`.
+- **Environment variables → Add variable:**
+  - name `CORS_ALLOWED_ORIGINS`;
+  - value: the frontend's address, e.g. `https://<app>.vercel.app`.
+  - Skip this until the frontend is hosted. With none set, browsers can't call the API.
 
-- `--allow-unauthenticated` only means Cloud Run itself doesn't check Google IAM; the API requires a Firebase sign-in on every request except `/health`.
-- The container listens on port 8080 (Cloud Run's default). Use `/health` as the startup/liveness probe; it doesn't touch the database, so probes don't keep Neon awake.
-- HTTPS is terminated by Cloud Run; the app reads `X-Forwarded-Proto`/`X-Forwarded-For` and does not redirect to HTTPS itself.
-- `--max-instances 1` keeps every realtime subscriber on the same instance (see [Realtime updates](#realtime-updates)); `--timeout 3600` lets a realtime connection live for the full hour its token is valid instead of Cloud Run's 5-minute default.
-- More frontend origins: `Cors__AllowedOrigins__1=…`, and so on. With no origins configured, browsers can't call the API cross-origin.
+Step 4 already set these variables:
+
+| Name | Value |
+|---|---|
+| `GCP_PROJECT_ID` | the new Google Cloud project |
+| `GCP_REGION` | `europe-west3` |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | printed by `bootstrap.sh` |
+| `GCP_DEPLOYER_SERVICE_ACCOUNT` | printed by `bootstrap.sh` |
+| `FIREBASE_PROJECT_ID` | your Firebase project |
+
+#### 6. Deploy
+
+Merge to `main`. The first run takes about 5 minutes and creates the migration job and the API service. The run's summary in the Actions tab shows the API's URL. Check two things:
+- `<url>/health` should return `200`;
+- `<url>/api/households` without a sign-in should return `401`.
+
+When the frontend has a hosted address:
+- add it to `CORS_ALLOWED_ORIGINS`;
+- add its domain in Firebase → **Authentication → Settings → Authorized domains**.
+
+**When the trial ends** (90 days or $300, whichever comes first), the API stops. You'll get email warnings first. Then you can either upgrade that billing account, with a budget alert, or move the API elsewhere. The Neon database is unaffected either way.
+
+### Day to day
+
+- **Deploying:** merge to `main`. Deploys run one at a time, in order.
+- **Rolling back:** point traffic at an earlier revision:
+
+  ```bash
+  gcloud run revisions list --service lifepuzzle-api --region europe-west3
+  gcloud run services update-traffic lifepuzzle-api --to-revisions <revision>=100 --region europe-west3
+  ```
+
+  This doesn't undo migrations. The next merge to `main` deploys and sends all traffic to the new revision again; to undo the rollback without a merge, run `gcloud run services update-traffic lifepuzzle-api --to-latest --region europe-west3`.
+- **Rotating a Neon password:** change it in Neon, or re-run `neon-setup.sql` for `lifepuzzle_app`. Then add a new secret version, either with `deploy/bootstrap.sh` (answer `y` for that secret) or with `printf '%s' '<connection string>' | gcloud secrets versions add neon-pooled-connection --data-file=-`. Finally re-run the last workflow run. Cloud Run reads `:latest` when it deploys a revision.
+- **Writing migrations:** migrations run before the new revision goes live, while the old revision is still serving requests. Don't drop or rename a column or table the running code uses. Stop using it in one merge, and remove it in a later one.
+- **Cold starts:** after a while without traffic, the first request can take a few seconds while Cloud Run and Neon both wake up. `--min-instances 1` removes the Cloud Run part, at a monthly cost.
+- **Logs:** Cloud Run → `lifepuzzle-api` → Logs. Outside Development the API writes JSON, so fields such as the category and scopes can be searched.
+
+### Cloud Run settings and why
+
+- `--allow-unauthenticated` only means Cloud Run itself doesn't check Google IAM. The API requires a Firebase sign-in on every request except `/health`.
+- The container listens on port 8080 (Cloud Run's default). `/health` is the startup and liveness probe. It doesn't touch the database, so probes don't keep Neon awake.
+- HTTPS is terminated by Cloud Run. The app reads `X-Forwarded-Proto` and `X-Forwarded-For`, and doesn't redirect to HTTPS itself.
+- `--max-instances 1` keeps every realtime subscriber on the same instance (see [Realtime updates](#realtime-updates)). `--timeout 3600` lets a realtime connection live for the full hour its token is valid, instead of Cloud Run's 5-minute default.
+- **Frontend origins** come from `CORS_ALLOWED_ORIGINS`. With none configured, browsers can't call the API cross-origin.

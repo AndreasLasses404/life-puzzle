@@ -3,11 +3,13 @@ using LifePuzzle.Application.Common.Errors;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Contracts.Households;
-using LifePuzzle.Domain.Members;
 
 namespace LifePuzzle.Application.Services.UpdateHousehold;
 
-public sealed class UpdateHouseholdService(IHouseholdRepository householdRepository) : IUpdateHouseholdService
+public sealed class UpdateHouseholdService(
+    IHouseholdRepository householdRepository,
+    IMemberRepository memberRepository,
+    ICurrentUser currentUser) : IUpdateHouseholdService
 {
     public async Task<Result<HouseholdResponse>> ExecuteAsync(UpdateHouseholdCommand request, CancellationToken cancellationToken)
     {
@@ -17,9 +19,15 @@ public sealed class UpdateHouseholdService(IHouseholdRepository householdReposit
             return Result.Failure<HouseholdResponse>(HouseholdErrors.NotFound(request.HouseholdId));
         }
 
+        // The household access check lets only members (owners) reach this service, so the caller is a member.
+        var caller = await memberRepository.GetMembershipAsync(household.Id, currentUser.UserId, cancellationToken);
+        if (caller is null)
+        {
+            return Result.Failure<HouseholdResponse>(HouseholdErrors.NotFound(request.HouseholdId));
+        }
+
         household.Rename(request.Body.Name);
         await householdRepository.SaveChangesAsync(cancellationToken);
-        // Only owners reach this service (see the household access check).
-        return household.ToResponse(MemberRole.Owner);
+        return household.ToResponse(caller);
     }
 }

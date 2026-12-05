@@ -15,6 +15,6 @@ public sealed class GetHouseholdsQuery(IHouseholdRepository householdRepository,
             request.SkipCount,
             request.NormalizedPageSize,
             cancellationToken);
-        return page.ToPagedResponse(request, row => row.Household.ToResponse(row.Role));
+        return page.ToPagedResponse(request, row => row.Household.ToResponse(row.Membership));
     }
 }

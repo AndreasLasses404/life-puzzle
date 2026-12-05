@@ -64,6 +64,7 @@ public class AcceptInvitationServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("wife-uid", member.UserId);
+        Assert.Equal(member.Id, result.Value.MemberId);
         _memberRepository.Verify(r => r.Add(It.IsAny<Member>()), Times.Never);
         _invitationRepository.Verify(r => r.Remove(invitation), Times.Once);
         _invitationRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -85,6 +86,7 @@ public class AcceptInvitationServiceTests
         Assert.Equal("wife-uid", added!.UserId);
         Assert.Equal(MemberRole.Member, added.Role);
         Assert.Equal("Wife", added.Name);
+        Assert.Equal(added.Id, result.Value.MemberId);
     }
 
     [Fact]
@@ -98,6 +100,7 @@ public class AcceptInvitationServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal("Member", result.Value.Role);
+        Assert.Equal(existing.Id, result.Value.MemberId);
         _memberRepository.Verify(r => r.Add(It.IsAny<Member>()), Times.Never);
         _invitationRepository.Verify(r => r.Remove(invitation), Times.Once);
     }
@@ -106,18 +109,20 @@ public class AcceptInvitationServiceTests
     public async Task ExecuteAsync_ConcurrentAcceptanceAlreadyJoined_ReturnsHousehold()
     {
         var invitation = SetupInvitation("wife@example.com", memberId: null);
+        var joinedMemberId = Guid.NewGuid();
         _invitationRepository
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new PersistenceConflictException("conflict", new Exception()));
         _memberRepository
-            .Setup(r => r.GetRoleAsync(_household.Id, "wife-uid", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MemberRole.Member);
+            .Setup(r => r.GetMembershipAsync(_household.Id, "wife-uid", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HouseholdMembership(joinedMemberId, MemberRole.Member));
 
         var result = await _service.ExecuteAsync(invitation.Id, CancellationToken.None);
 
         Assert.True(result.IsSuccess);
         Assert.Equal(_household.Id, result.Value.Id);
         Assert.Equal("Member", result.Value.Role);
+        Assert.Equal(joinedMemberId, result.Value.MemberId);
     }
 
     [Fact]
