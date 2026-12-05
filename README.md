@@ -177,7 +177,7 @@ Migrations never run at API startup outside Development, so API instances can't 
 
 Do these steps once, in this order. Secrets are typed into hidden prompts and never stored in the repository or on your machine.
 
-1. **Neon project.** The project is `dark-hall-55514234`, branch `production`. It must be in **AWS Frankfurt (`aws-eu-central-1`)** with **PostgreSQL 16** (Settings shows both; a region can't be changed later). Create a database named `life_puzzle` in it.
+1. **Neon project.** The project is `dark-hall-55514234`, branch `production`. It must be in **AWS Frankfurt (`aws-eu-central-1`)** with **PostgreSQL 16** (Settings shows both; a region can't be changed later). It holds the database `life-puzzle` (any name works; it goes in the connection strings).
 2. **API role.** Choose a strong password for the role `lifepuzzle_app`, then run [`deploy/neon-setup.sql`](deploy/neon-setup.sql) as the owner role on the **direct** connection. psql reads the file from your current directory:
 
    ```bash
