@@ -9,6 +9,9 @@ public interface IMonthRepository
 
     Task<bool> ExistsAsync(Guid householdId, int year, int monthNumber, CancellationToken cancellationToken);
 
+    /// <summary>The household's latest month (by year, then month), untracked, or null when it has none.</summary>
+    Task<Month?> GetLatestAsync(Guid householdId, CancellationToken cancellationToken);
+
     /// <summary>Newest first (year, then month, descending).</summary>
     Task<(IReadOnlyList<Month> Items, int TotalCount)> GetPagedAsync(Guid householdId, int skip, int take, CancellationToken cancellationToken);
 

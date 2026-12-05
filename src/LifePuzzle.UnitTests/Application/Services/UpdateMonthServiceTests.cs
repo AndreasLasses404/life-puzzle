@@ -59,6 +59,48 @@ public class UpdateMonthServiceTests
         _monthRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_NewMonth_BecomesOpen()
+    {
+        await _service.ExecuteAsync(Command(5000m, [_a]), CancellationToken.None);
+
+        Assert.Equal(MonthStatus.Open, _month.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_OpenMonth_StaysOpen()
+    {
+        _month.MarkEdited();
+
+        var result = await _service.ExecuteAsync(Command(5000m, [_a]), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(MonthStatus.Open, _month.Status);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SettledMonth_ReturnsConflictAndChangesNothing()
+    {
+        _month.Settle(DateTimeOffset.UtcNow);
+
+        var result = await _service.ExecuteAsync(Command(5000m, [_a]), CancellationToken.None);
+
+        Assert.Equal("Month.Settled", result.Error!.Code);
+        Assert.Equal(8000m, _month.FoodBudget);
+        Assert.Equal([_a, _b], _month.ParticipantIds);
+        _monthRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_MonthMissing_ReturnsNotFound()
+    {
+        var command = new UpdateMonthCommand(new MonthKey(_householdId, Guid.NewGuid()), new UpdateMonthRequest { FoodBudget = 1m, ParticipantIds = [_a] });
+
+        var result = await _service.ExecuteAsync(command, CancellationToken.None);
+
+        Assert.Equal("Month.NotFound", result.Error!.Code);
+    }
+
     private UpdateMonthCommand Command(decimal foodBudget, List<Guid> participantIds) =>
         new(new MonthKey(_householdId, _month.Id), new UpdateMonthRequest { FoodBudget = foodBudget, ParticipantIds = participantIds });
 }

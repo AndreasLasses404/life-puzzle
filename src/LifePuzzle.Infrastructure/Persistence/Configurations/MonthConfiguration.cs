@@ -18,8 +18,19 @@ public sealed class MonthConfiguration : IEntityTypeConfiguration<Month>
             .HasPrecision(18, 2)
             .IsRequired();
 
+        builder.Property(m => m.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
         builder.Property(m => m.CreatedAtUtc)
             .IsRequired();
+
+        // Deleting the source month must neither cascade to nor be blocked by the months copied from it.
+        builder.HasOne<Month>()
+            .WithMany()
+            .HasForeignKey(m => m.CopiedFromMonthId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.HasIndex(m => new { m.HouseholdId, m.Year, m.MonthNumber })
             .IsUnique();

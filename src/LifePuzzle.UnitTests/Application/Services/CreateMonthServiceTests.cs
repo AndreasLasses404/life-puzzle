@@ -33,6 +33,9 @@ public class CreateMonthServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal([_a, _b], result.Value.ParticipantIds);
+        Assert.Equal("New", result.Value.Status);
+        Assert.Null(result.Value.SettledAtUtc);
+        Assert.Null(result.Value.CopiedFromMonthId);
         Assert.NotNull(added);
         _monthRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }

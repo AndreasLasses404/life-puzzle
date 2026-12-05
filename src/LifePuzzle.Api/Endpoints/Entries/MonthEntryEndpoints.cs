@@ -57,7 +57,9 @@ public sealed class MonthEntryEndpoints : IEndpoint
             .Produces<MonthEntryResponse>(StatusCodes.Status201Created)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapPut("/{entryId:guid}", (Guid householdId, Guid monthId, Guid entryId, UpdateMonthEntryRequest request, IUpdateMonthEntryService service, CancellationToken cancellationToken) =>
                 ToResult(service.ExecuteAsync(new UpdateMonthEntryCommand(Key(householdId, monthId, kind, entryId), request), cancellationToken)))
@@ -65,7 +67,9 @@ public sealed class MonthEntryEndpoints : IEndpoint
             .Produces<MonthEntryResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapDelete("/{entryId:guid}", async (Guid householdId, Guid monthId, Guid entryId, IDeleteMonthEntryService service, CancellationToken cancellationToken) =>
             {
@@ -74,7 +78,9 @@ public sealed class MonthEntryEndpoints : IEndpoint
             })
             .WithName($"Delete{singular}")
             .Produces(StatusCodes.Status204NoContent)
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static MonthEntryKey Key(Guid householdId, Guid monthId, EntryKind kind, Guid entryId) =>
