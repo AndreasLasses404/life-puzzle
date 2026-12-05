@@ -28,14 +28,6 @@ builder.Services.AddFirebaseAuthentication(builder.Configuration);
 builder.Services.AddSingleton(
     builder.Configuration.GetSection(HouseholdOptions.SectionName).Get<HouseholdOptions>() ?? new HouseholdOptions());
 
-builder.Services.AddCors(options => {
-    options.AddDefaultPolicy(policy => {
-        policy.WithOrigins("http://localhost:5173", "https://life-puzzle-fe.vercel.app")
-              .AllowAnyHeader()
-              .AllowAnyMethod();
-    });
-});
-
 // Cloud Run terminates HTTPS in front of the app; trust its forwarded scheme and client IP.
 // Its proxy addresses are not fixed, so no known networks/proxies are configured.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
