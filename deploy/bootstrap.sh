@@ -3,10 +3,14 @@
 # each step checks what exists before creating it.
 #
 #   gcloud auth login
-#   gcloud config set project <firebase-project-id>
-#   deploy/bootstrap.sh
+#   gcloud config set project <api-project-id>
+#   FIREBASE_PROJECT_ID=<firebase-project-id> deploy/bootstrap.sh
+#
+# The API runs in its own Google Cloud project (on a Free Trial billing account, so nothing is
+# ever charged); the Firebase project, used only for sign-in, stays on the free Spark plan.
 #
 # Inputs (environment): PROJECT_ID (default: gcloud's current project),
+# FIREBASE_PROJECT_ID (optional; set as a GitHub variable when given),
 # REGION (default europe-west3), GITHUB_REPO (default AndreasLasses404/life-puzzle).
 # Secret values are read from hidden prompts and never printed.
 set -euo pipefail
@@ -22,7 +26,7 @@ WIF_POOL=github
 WIF_PROVIDER=github
 
 if [[ -z "$PROJECT_ID" ]]; then
-  echo "No project: run 'gcloud config set project <firebase-project-id>' or set PROJECT_ID." >&2
+  echo "No project: run 'gcloud config set project <api-project-id>' or set PROJECT_ID." >&2
   exit 1
 fi
 
@@ -63,8 +67,8 @@ check_billing() {
     return
   fi
   if [[ "$enabled" != "True" ]]; then
-    echo "Billing is not enabled. Upgrade the Firebase project to the Blaze plan:" >&2
-    echo "  https://console.firebase.google.com/project/$PROJECT_ID/usage/details" >&2
+    echo "Billing is not enabled. Link the project to your Free Trial billing account:" >&2
+    echo "  https://console.cloud.google.com/billing/linkedaccount?project=$PROJECT_ID" >&2
     exit 1
   fi
   echo "  ✓ enabled"
@@ -210,7 +214,10 @@ ensure_github_environment() {
   gh variable set GCP_REGION --env production --repo "$GITHUB_REPO" --body "$REGION"
   gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --env production --repo "$GITHUB_REPO" --body "$provider"
   gh variable set GCP_DEPLOYER_SERVICE_ACCOUNT --env production --repo "$GITHUB_REPO" --body "$DEPLOYER_SA"
-  echo "  ✓ GitHub environment 'production' (main only) with the four GCP_* variables"
+  if [[ -n "${FIREBASE_PROJECT_ID:-}" ]]; then
+    gh variable set FIREBASE_PROJECT_ID --env production --repo "$GITHUB_REPO" --body "$FIREBASE_PROJECT_ID"
+  fi
+  echo "  ✓ GitHub environment 'production' (main only) with the GCP_* variables${FIREBASE_PROJECT_ID:+ and FIREBASE_PROJECT_ID}"
 }
 
 print_github_vars() {
@@ -222,11 +229,12 @@ GitHub Environment 'production' variables:
   GCP_REGION=$REGION
   GCP_WORKLOAD_IDENTITY_PROVIDER=$provider
   GCP_DEPLOYER_SERVICE_ACCOUNT=$DEPLOYER_SA
+  FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-<your Firebase project id>}
 Set these yourself in the 'production' environment (comma-separated):
   variable CORS_ALLOWED_ORIGINS    e.g. https://<app>.vercel.app (may be empty)
   secret   HOUSEHOLD_CREATOR_EMAILS your Google email (a secret so it is masked in the public logs)
 EOF
-  if gh auth status >/dev/null 2>&1 && confirm "Create the GitHub environment and set the four GCP_* variables with gh?"; then
+  if gh auth status >/dev/null 2>&1 && confirm "Create the GitHub environment and set these variables with gh?"; then
     ensure_github_environment "$provider"
   fi
 }

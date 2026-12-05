@@ -175,51 +175,119 @@ Migrations never run at API startup outside Development, so API instances can't 
 
 ### First-time setup
 
-Do these steps once, in this order. Secrets are typed into hidden prompts and never stored in the repository or on your machine.
+Do these steps once, in this order, in a WSL terminal in the repository folder (`cd /mnt/c/Users/dewen/projects/life-puzzle`). Passwords and connection strings are typed into hidden prompts or kept in a temporary note. They never go into the repository or a chat.
 
-1. **Neon project.** The project is `dark-hall-55514234`, branch `production`. It must be in **AWS Frankfurt (`aws-eu-central-1`)** with **PostgreSQL 16** (Settings shows both; a region can't be changed later). It holds the database `life-puzzle` (any name works; it goes in the connection strings).
-2. **API role.** Choose a strong password for the role `lifepuzzle_app`, then run [`deploy/neon-setup.sql`](deploy/neon-setup.sql) as the owner role on the **direct** connection. psql reads the file from your current directory:
+**Two Google projects, on purpose.** The API runs in its **own Google Cloud project** on a **Free Trial** billing account. A trial account is never charged: when its 90 days or $300 of credit run out, the project simply stops unless you choose to upgrade it. The **Firebase project** is used only for sign-in and stays on the free Spark plan. The API checks Firebase sign-in tokens without needing the two projects to be linked.
+
+#### 1. Database user for the API (Neon, about 5 min)
+
+The API doesn't use Neon's owner account. It uses a user called `lifepuzzle_app`, which can read and write data but can't drop tables.
+
+1. **Get the owner's connection URL.** Neon console → project `dark-hall-55514234` → **Connect**. Set:
+   - branch `production`;
+   - database `life-puzzle`;
+   - role `neondb_owner` (or whichever owner role it lists);
+   - **Connection pooling off**.
+
+   Copy the `postgresql://…` URL it shows. Also check that **Settings** shows region AWS Frankfurt (`aws-eu-central-1`) and Postgres 16.
+2. **Run the setup script:**
 
    ```bash
-   psql "<direct connection string>" -v app_password='<password>' -f deploy/neon-setup.sql
-   # without psql installed:
-   docker run --rm -i postgres:16-alpine psql "<direct connection string>" -v app_password='<password>' -f - < deploy/neon-setup.sql
+   APP_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+   echo "$APP_PASSWORD"
+   docker run --rm -i postgres:16-alpine psql "<the URL you copied>" -v app_password="$APP_PASSWORD" -f - < deploy/neon-setup.sql
    ```
 
-   It can be re-run; re-running it with a new password changes the password. Tables created by later migrations are granted to `lifepuzzle_app` automatically.
-3. **Connection strings.** In Neon's **Connect** dialog, choose the **.NET** format. Npgsql doesn't accept the `postgresql://` URL. Append `;SSL Mode=Require;Timeout=30` to both strings; the timeout covers Neon waking up from idle.
-   - **Pooled**, for the API: pooling on (the host contains `-pooler`), `Username=lifepuzzle_app` and its password.
-   - **Direct**, for migrations: pooling off, with the owner user Neon shows.
-4. **Billing.** Upgrade the Firebase project to the **Blaze** plan. Cloud Run, Artifact Registry and Secret Manager need billing enabled; this usage stays within their free tiers.
-5. **Google Cloud.** The Firebase project is the Google Cloud project. Run [`deploy/bootstrap.sh`](deploy/bootstrap.sh) in your own terminal, because it asks for the two connection strings in hidden prompts:
+   - The first line makes up a random password; the second prints it. **Save it in your password manager** as "Neon lifepuzzle_app".
+   - The last line runs [`deploy/neon-setup.sql`](deploy/neon-setup.sql). It prints lines like `CREATE ROLE` and `GRANT`, and no `ERROR`.
+   - You can run it again at any time; running it with a new password changes the password. Tables that later migrations create are granted to `lifepuzzle_app` automatically.
 
-   ```bash
-   gcloud auth login
-   gcloud config set project <firebase-project-id>
-   deploy/bootstrap.sh
-   ```
+#### 2. Two connection strings (Neon, about 5 min)
 
-   It can be re-run, and it does the following:
-   - checks billing;
-   - enables the APIs;
-   - stores the secrets;
-   - creates the Artifact Registry repository, which keeps the 10 most recent versions of each image;
-   - creates the three service accounts and their permissions;
-   - sets up Workload Identity Federation;
-   - prints the GitHub settings.
+Put these in a temporary note; you'll paste them in step 4 and then delete the note. In the **Connect** dialog, switch the snippet dropdown to **.NET**, because the API needs the `Host=…;Database=…;` form, not the URL.
 
-   It can also create the GitHub environment and its `GCP_*` variables for you with `gh`.
-6. **GitHub environment `production`** (Settings → Environments). Deployments are limited to `main`.
+- **A. Direct, used by migrations:**
+  - Settings: pooling **off**, the owner role.
+  - Copy the .NET string, then add `;Timeout=30` to the end.
+- **B. Pooled, used by the API:**
+  - Settings: pooling **on** (the host now contains `-pooler`).
+  - Copy the .NET string. Change `Username=` to `lifepuzzle_app`, and set `Password=` to the password from step 1.
+  - Add `;Timeout=30` to the end.
 
-   | Name | Kind | Value |
-   |---|---|---|
-   | `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT` | variables | printed by `bootstrap.sh` |
-   | `CORS_ALLOWED_ORIGINS` | variable | comma-separated frontend origins, e.g. `https://<app>.vercel.app`; may be empty |
-   | `HOUSEHOLD_CREATOR_EMAILS` | **secret** | comma-separated Google emails that may create households |
+If a string doesn't already contain `SSL Mode`, also add `;SSL Mode=Require`. The timeout covers Neon waking up after being idle.
 
-   This repository is public, so its Actions logs are too. Actions prints each step's environment values in the log, so the email is stored as a secret, which shows as `***`.
-7. **Firebase.** Add the frontend's domain (e.g. `<app>.vercel.app`) to Firebase Authentication → Settings → **Authorized domains**.
-8. **Merge to `main`.** The first run creates the job and the service. The run summary shows the service URL. `GET <url>/health` should return `200`, and `GET <url>/api/households` without a token should return `401`.
+#### 3. Google Cloud project on the Free Trial (about 5 min)
+
+1. Open https://console.cloud.google.com.
+   - If you've never used Google Cloud, accept the **Free Trial** offer. It asks for a card to verify your identity; that's a temporary hold, not a charge.
+   - **Don't click "Activate full account"**. Staying on the trial is what guarantees no charges.
+2. Create a new project, for example named `life-puzzle-api` (project picker at the top → **New project**). Write down its **Project ID**.
+3. Check that the project uses the trial billing account: **Billing** in the left menu should show "My Billing Account" (the trial). If it says the project has no billing account, choose **Link a billing account** and pick the trial account.
+
+#### 4. Set up the Google Cloud project (about 10 min)
+
+You need your **Firebase** project id too. It's in the Firebase console → ⚙️ **Project settings** → **Project ID**, and it's the same value as `FIREBASE_PROJECT_ID` in your `.env`.
+
+```bash
+gcloud auth login
+gcloud config set project <the new project's id>
+FIREBASE_PROJECT_ID=<your Firebase project id> deploy/bootstrap.sh
+```
+
+- `gcloud auth login` opens a browser; sign in with the Google account you used in step 3.
+- [`deploy/bootstrap.sh`](deploy/bootstrap.sh) asks three things:
+
+  | Prompt | Answer |
+  |---|---|
+  | `Paste neon-pooled-connection` | string **B**. Nothing appears as you paste; that's intentional. Press Enter. |
+  | `Paste neon-direct-connection` | string **A**, then Enter. |
+  | `Create the GitHub environment and set these variables with gh?` | `y` |
+
+- Everything else is automatic. It prints `+ created …` or `✓ exists …` lines for each step:
+  - billing check;
+  - APIs;
+  - secrets;
+  - image repository, which keeps the 10 most recent versions of each image;
+  - service accounts and their permissions;
+  - the keyless sign-in GitHub uses to deploy.
+- It never prints your passwords. It can be re-run; when it asks whether to add a new version of an existing secret, answer `N` unless you're changing it.
+
+Now delete the temporary note from step 2.
+
+#### 5. Two settings in GitHub (about 3 min)
+
+Go to https://github.com/AndreasLasses404/life-puzzle/settings/environments → **production**. Step 4 created it, and it only allows deploys from `main`.
+
+- **Environment secrets → Add secret:**
+  - name `HOUSEHOLD_CREATOR_EMAILS`;
+  - value: your Google email (comma-separate several). These people may create households.
+  - It's a secret, not a variable, because the repository's Actions logs are public and GitHub masks secrets as `***`.
+- **Environment variables → Add variable:**
+  - name `CORS_ALLOWED_ORIGINS`;
+  - value: the frontend's address, e.g. `https://<app>.vercel.app`.
+  - Skip this until the frontend is hosted. With none set, browsers can't call the API.
+
+Step 4 already set these variables:
+
+| Name | Value |
+|---|---|
+| `GCP_PROJECT_ID` | the new Google Cloud project |
+| `GCP_REGION` | `europe-west3` |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | printed by `bootstrap.sh` |
+| `GCP_DEPLOYER_SERVICE_ACCOUNT` | printed by `bootstrap.sh` |
+| `FIREBASE_PROJECT_ID` | your Firebase project |
+
+#### 6. Deploy
+
+Merge to `main`. The first run takes about 5 minutes and creates the migration job and the API service. The run's summary in the Actions tab shows the API's URL. Check two things:
+- `<url>/health` should return `200`;
+- `<url>/api/households` without a sign-in should return `401`.
+
+When the frontend has a hosted address:
+- add it to `CORS_ALLOWED_ORIGINS`;
+- add its domain in Firebase → **Authentication → Settings → Authorized domains**.
+
+**When the trial ends** (90 days or $300, whichever comes first), the API stops. You'll get email warnings first. Then you can either upgrade that billing account, with a budget alert, or move the API elsewhere. The Neon database is unaffected either way.
 
 ### Day to day
 

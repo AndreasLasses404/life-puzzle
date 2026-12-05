@@ -92,9 +92,11 @@ jobs:
 
       - name: Render API settings
         env:
+          # The Firebase project (sign-in) is separate from the Google Cloud project the API runs in.
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
           CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
           HOUSEHOLD_CREATOR_EMAILS: ${{ secrets.HOUSEHOLD_CREATOR_EMAILS }}
-        run: FIREBASE_PROJECT_ID="$GCP_PROJECT_ID" bash deploy/render-env-vars.sh > "$RUNNER_TEMP/env.yaml"
+        run: bash deploy/render-env-vars.sh > "$RUNNER_TEMP/env.yaml"
 
       - name: Deploy API
         run: |
