@@ -110,8 +110,8 @@ public class AcceptInvitationServiceTests
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
             .ThrowsAsync(new PersistenceConflictException("conflict", new Exception()));
         _memberRepository
-            .Setup(r => r.GetRoleAsync(_household.Id, "wife-uid", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(MemberRole.Member);
+            .Setup(r => r.GetMembershipAsync(_household.Id, "wife-uid", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HouseholdMembership(Guid.NewGuid(), MemberRole.Member));
 
         var result = await _service.ExecuteAsync(invitation.Id, CancellationToken.None);
 

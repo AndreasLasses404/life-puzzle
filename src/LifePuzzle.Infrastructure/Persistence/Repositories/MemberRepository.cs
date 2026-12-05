@@ -1,3 +1,4 @@
+using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Domain.Members;
 using Microsoft.EntityFrameworkCore;
@@ -35,10 +36,10 @@ public sealed class MemberRepository(AppDbContext dbContext) : IMemberRepository
             .Where(m => memberIds.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => m.Name, cancellationToken);
 
-    public Task<MemberRole?> GetRoleAsync(Guid householdId, string userId, CancellationToken cancellationToken) =>
+    public Task<HouseholdMembership?> GetMembershipAsync(Guid householdId, string userId, CancellationToken cancellationToken) =>
         dbContext.Members.AsNoTracking()
             .Where(m => m.HouseholdId == householdId && m.UserId == userId)
-            .Select(m => (MemberRole?)m.Role)
+            .Select(m => new HouseholdMembership(m.Id, m.Role))
             .SingleOrDefaultAsync(cancellationToken);
 
     public Task<Member?> GetByUserAsync(Guid householdId, string userId, CancellationToken cancellationToken) =>

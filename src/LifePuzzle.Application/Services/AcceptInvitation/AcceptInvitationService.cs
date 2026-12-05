@@ -52,13 +52,13 @@ public sealed class AcceptInvitationService(
         {
             // A concurrent acceptance (another tab, a retried request) got there first. If the caller is
             // now a member, the outcome they asked for has happened.
-            var joinedRole = await memberRepository.GetRoleAsync(household.Id, currentUser.UserId, cancellationToken);
-            if (joinedRole is null)
+            var joined = await memberRepository.GetMembershipAsync(household.Id, currentUser.UserId, cancellationToken);
+            if (joined is null)
             {
                 throw;
             }
 
-            return household.ToResponse(joinedRole.Value);
+            return household.ToResponse(joined.Role);
         }
 
         return household.ToResponse(role);
