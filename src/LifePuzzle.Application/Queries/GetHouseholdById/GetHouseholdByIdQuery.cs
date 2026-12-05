@@ -18,6 +18,6 @@ public sealed class GetHouseholdByIdQuery(
 
         return household is null || membership is null
             ? Result.Failure<HouseholdResponse>(HouseholdErrors.NotFound(request))
-            : household.ToResponse(membership.Role);
+            : household.ToResponse(membership);
     }
 }

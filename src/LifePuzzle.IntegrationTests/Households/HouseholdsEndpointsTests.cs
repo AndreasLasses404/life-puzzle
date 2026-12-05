@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.Households;
+using LifePuzzle.Contracts.Members;
 
 namespace LifePuzzle.IntegrationTests.Households;
 
@@ -24,6 +25,53 @@ public class HouseholdsEndpointsTests : IClassFixture<IntegrationTestWebAppFacto
         var body = await response.Content.ReadFromJsonAsync<HouseholdResponse>();
         Assert.Equal("Home", body!.Name);
         Assert.Null(body.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public async Task CreateHousehold_ReturnsOwnersMemberId()
+    {
+        var created = await _client.CreateHouseholdAsync();
+
+        Assert.Equal(await GetOwnerIdAsync(created.Id), created.MemberId);
+    }
+
+    [Fact]
+    public async Task GetHouseholdAndList_ReturnOwnersMemberId()
+    {
+        var created = await _client.CreateHouseholdAsync();
+        var ownerId = await GetOwnerIdAsync(created.Id);
+
+        var byId = await _client.GetFromJsonAsync<HouseholdResponse>($"/api/households/{created.Id}");
+        var list = await _client.GetFromJsonAsync<PagedResponse<HouseholdResponse>>("/api/households?pageSize=100");
+
+        Assert.Equal(ownerId, byId!.MemberId);
+        Assert.Equal(ownerId, list!.Items.Single(h => h.Id == created.Id).MemberId);
+    }
+
+    [Fact]
+    public async Task UpdateHousehold_ReturnsOwnersMemberId()
+    {
+        var created = await _client.CreateHouseholdAsync();
+
+        var response = await _client.PutAsJsonAsync($"/api/households/{created.Id}", new UpdateHouseholdRequest { Name = "Renamed" });
+
+        var body = await response.Content.ReadFromJsonAsync<HouseholdResponse>();
+        Assert.Equal(await GetOwnerIdAsync(created.Id), body!.MemberId);
+    }
+
+    [Fact]
+    public async Task ListHouseholds_TwoHouseholds_ReturnDifferentMemberIds()
+    {
+        var first = await _client.CreateHouseholdAsync();
+        var second = await _client.CreateHouseholdAsync();
+
+        var list = await _client.GetFromJsonAsync<PagedResponse<HouseholdResponse>>("/api/households?pageSize=100");
+
+        var firstMemberId = list!.Items.Single(h => h.Id == first.Id).MemberId;
+        var secondMemberId = list.Items.Single(h => h.Id == second.Id).MemberId;
+        Assert.Equal(await GetOwnerIdAsync(first.Id), firstMemberId);
+        Assert.Equal(await GetOwnerIdAsync(second.Id), secondMemberId);
+        Assert.NotEqual(firstMemberId, secondMemberId);
     }
 
     [Fact]
@@ -109,5 +157,11 @@ public class HouseholdsEndpointsTests : IClassFixture<IntegrationTestWebAppFacto
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/households/{household.Id}")).StatusCode);
+    }
+
+    private async Task<Guid> GetOwnerIdAsync(Guid householdId)
+    {
+        var members = await _client.GetFromJsonAsync<PagedResponse<MemberResponse>>($"/api/households/{householdId}/members");
+        return members!.Items.Single(m => m.Role == "Owner").Id;
     }
 }

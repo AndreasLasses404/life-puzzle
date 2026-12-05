@@ -25,15 +25,16 @@ public sealed class CreateHouseholdService(
 
         var household = Household.Create(request.Name);
         householdRepository.Add(household);
-        memberRepository.Add(Member.CreateLinked(
+        var owner = Member.CreateLinked(
             household.Id,
             currentUser.DisplayName,
             MemberRole.Owner,
             currentUser.UserId,
-            currentUser.Email));
+            currentUser.Email);
+        memberRepository.Add(owner);
 
         // Both repositories share the request's unit of work, so this saves the household and its owner together.
         await householdRepository.SaveChangesAsync(cancellationToken);
-        return household.ToResponse(MemberRole.Owner);
+        return household.ToResponse(new HouseholdMembership(owner.Id, owner.Role));
     }
 }

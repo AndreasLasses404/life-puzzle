@@ -35,11 +35,7 @@ public sealed class AcceptInvitationService(
         }
 
         var existing = await memberRepository.GetByUserAsync(invitation.HouseholdId, currentUser.UserId, cancellationToken);
-        var role = existing?.Role ?? MemberRole.Member;
-        if (existing is null)
-        {
-            await JoinAsync(invitation, cancellationToken);
-        }
+        var member = existing ?? await JoinAsync(invitation, cancellationToken);
 
         invitationRepository.Remove(invitation);
 
@@ -58,14 +54,14 @@ public sealed class AcceptInvitationService(
                 throw;
             }
 
-            return household.ToResponse(joined.Role);
+            return household.ToResponse(joined);
         }
 
-        return household.ToResponse(role);
+        return household.ToResponse(new HouseholdMembership(member.Id, member.Role));
     }
 
     // Become the member the owner chose, if that member is still unlinked; otherwise join as a new member.
-    private async Task JoinAsync(Invitation invitation, CancellationToken cancellationToken)
+    private async Task<Member> JoinAsync(Invitation invitation, CancellationToken cancellationToken)
     {
         var chosen = invitation.MemberId is { } memberId
             ? await memberRepository.GetAsync(invitation.HouseholdId, memberId, cancellationToken)
@@ -74,14 +70,16 @@ public sealed class AcceptInvitationService(
         if (chosen is { IsLinked: false })
         {
             chosen.LinkUser(currentUser.UserId, currentUser.Email);
-            return;
+            return chosen;
         }
 
-        memberRepository.Add(Member.CreateLinked(
+        var member = Member.CreateLinked(
             invitation.HouseholdId,
             currentUser.DisplayName,
             MemberRole.Member,
             currentUser.UserId,
-            currentUser.Email));
+            currentUser.Email);
+        memberRepository.Add(member);
+        return member;
     }
 }

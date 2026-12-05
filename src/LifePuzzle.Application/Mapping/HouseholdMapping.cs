@@ -1,11 +1,11 @@
+using LifePuzzle.Application.Common;
 using LifePuzzle.Contracts.Households;
 using LifePuzzle.Domain.Households;
-using LifePuzzle.Domain.Members;
 
 namespace LifePuzzle.Application.Mapping;
 
 public static class HouseholdMapping
 {
-    public static HouseholdResponse ToResponse(this Household household, MemberRole callerRole) =>
-        new(household.Id, household.Name, callerRole.ToString(), household.CreatedAtUtc, household.UpdatedAtUtc);
+    public static HouseholdResponse ToResponse(this Household household, HouseholdMembership caller) =>
+        new(household.Id, household.Name, caller.Role.ToString(), caller.MemberId, household.CreatedAtUtc, household.UpdatedAtUtc);
 }
