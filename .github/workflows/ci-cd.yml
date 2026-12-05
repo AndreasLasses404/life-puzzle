@@ -1,0 +1,41 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore LifePuzzle.slnx
+
+      - name: Build
+        run: dotnet build LifePuzzle.slnx --no-restore -c Release
+
+      - name: Unit tests
+        run: dotnet test src/LifePuzzle.UnitTests --no-build -c Release
+
+      # Testcontainers uses the Docker engine that comes on the runner.
+      - name: Integration tests
+        run: dotnet test src/LifePuzzle.IntegrationTests --no-build -c Release
+
+      - name: Shellcheck deploy scripts
+        run: shellcheck deploy/*.sh deploy/tests/*.sh
+
+      - name: Env-vars renderer tests
+        run: bash deploy/tests/render-env-vars.test.sh
+
+      - name: Neon setup script tests
+        run: bash deploy/tests/neon-setup.test.sh
