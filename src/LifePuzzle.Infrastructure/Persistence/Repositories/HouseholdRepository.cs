@@ -1,3 +1,4 @@
+using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Domain.Households;
 using LifePuzzle.Domain.Members;
@@ -23,7 +24,7 @@ public sealed class HouseholdRepository(AppDbContext dbContext) : IHouseholdRepo
         return (items, totalCount);
     }
 
-    public async Task<(IReadOnlyList<(Household Household, MemberRole Role)> Items, int TotalCount)> GetPagedForUserAsync(
+    public async Task<(IReadOnlyList<(Household Household, HouseholdMembership Membership)> Items, int TotalCount)> GetPagedForUserAsync(
         string userId,
         int skip,
         int take,
@@ -34,12 +35,12 @@ public sealed class HouseholdRepository(AppDbContext dbContext) : IHouseholdRepo
             join member in dbContext.Members.AsNoTracking() on household.Id equals member.HouseholdId
             where member.UserId == userId
             orderby household.CreatedAtUtc, household.Id
-            select new { Household = household, member.Role };
+            select new { Household = household, MemberId = member.Id, member.Role };
 
         var totalCount = await query.CountAsync(cancellationToken);
         var rows = await query.Skip(skip).Take(take).ToListAsync(cancellationToken);
 
-        return (rows.Select(r => (r.Household, r.Role)).ToList(), totalCount);
+        return (rows.Select(r => (r.Household, new HouseholdMembership(r.MemberId, r.Role))).ToList(), totalCount);
     }
 
     public void Add(Household household) => dbContext.Households.Add(household);

@@ -28,6 +28,16 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(IsNullable(properties.GetProperty("updatedAtUtc")));
     }
 
+    [Fact]
+    public async Task SwaggerDocument_HouseholdMemberId_IsRequiredAndNotNullable()
+    {
+        var household = await GetSchemaAsync("HouseholdResponse");
+
+        var required = household.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("memberId", required);
+        Assert.False(IsNullable(household.GetProperty("properties").GetProperty("memberId")));
+    }
+
     private async Task<JsonElement> GetSchemaAsync(string name)
     {
         var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");

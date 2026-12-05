@@ -14,10 +14,10 @@ public sealed class GetHouseholdByIdQuery(
     public async Task<Result<HouseholdResponse>> ExecuteAsync(Guid request, CancellationToken cancellationToken)
     {
         var household = await householdRepository.GetByIdAsync(request, cancellationToken);
-        var role = await memberRepository.GetRoleAsync(request, currentUser.UserId, cancellationToken);
+        var membership = await memberRepository.GetMembershipAsync(request, currentUser.UserId, cancellationToken);
 
-        return household is null || role is null
+        return household is null || membership is null
             ? Result.Failure<HouseholdResponse>(HouseholdErrors.NotFound(request))
-            : household.ToResponse(role.Value);
+            : household.ToResponse(membership);
     }
 }

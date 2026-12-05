@@ -37,7 +37,7 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 |---|---|
 | `GET/POST /api/households` | list / create household |
 | `GET/PUT/DELETE /api/households/{householdId}` | read / rename / delete (cascades everything) |
-| `GET /api/households` | only households the caller is a member of, with the caller's `role` |
+| `GET /api/households` | only households the caller is a member of, with the caller's `role` and own `memberId` (every household response carries both) |
 | `GET/POST /api/households/{householdId}/members` | list / add member |
 | `GET/PUT/DELETE /api/households/{householdId}/members/{memberId}` | read / rename / remove (409 if the member is in a month, or is the owner) |
 | `DELETE /api/households/{householdId}/members/{memberId}/user-link` | remove that person's access; the member and their history stay |

@@ -60,6 +60,6 @@ public class GetHouseholdAccessQueryTests
 
     private void SetupRole(MemberRole role) =>
         _memberRepository
-            .Setup(r => r.GetRoleAsync(_householdId, "uid", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(role);
+            .Setup(r => r.GetMembershipAsync(_householdId, "uid", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HouseholdMembership(Guid.NewGuid(), role));
 }
