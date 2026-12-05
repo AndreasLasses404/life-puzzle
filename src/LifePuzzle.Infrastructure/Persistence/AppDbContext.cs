@@ -86,12 +86,18 @@ public sealed class AppDbContext : DbContext
             switch (entry.State)
             {
                 case EntityState.Added:
-                    entry.Property(nameof(AuditableEntity.CreatedAtUtc)).CurrentValue = utcNow;
+                    entry.Property(nameof(AuditableEntity.CreatedAtUtc)).CurrentValue = NormalizeUtc(utcNow);
                     break;
                 case EntityState.Modified:
-                    entry.Property(nameof(AuditableEntity.UpdatedAtUtc)).CurrentValue = (DateTimeOffset?)utcNow;
+                    entry.Property(nameof(AuditableEntity.UpdatedAtUtc)).CurrentValue = (DateTimeOffset?)NormalizeUtc(utcNow);
                     break;
             }
         }
+    }
+
+    private static DateTimeOffset NormalizeUtc(DateTimeOffset value)
+    {
+        var ticks = value.Ticks - value.Ticks % TimeSpan.TicksPerMicrosecond;
+        return new DateTimeOffset(ticks, TimeSpan.Zero);
     }
 }
