@@ -22,6 +22,14 @@ actual="$(render FIREBASE_PROJECT_ID=p1 \
 [[ "$actual" == "$expected" ]] || fail "lists rendered as:
 $actual"
 
+# One item per line (as typed in GitHub's UI, possibly with CRLF) counts as separate items.
+expected='Firebase__ProjectId: "p1"
+Cors__AllowedOrigins__0: "https://a.app"
+Cors__AllowedOrigins__1: "https://b.app"'
+actual="$(render FIREBASE_PROJECT_ID=p1 CORS_ALLOWED_ORIGINS=$'https://a.app\r\nhttps://b.app\n')"
+[[ "$actual" == "$expected" ]] || fail "multi-line list rendered as:
+$actual"
+
 # An empty or missing list produces no entries (an empty origin must never be allowed).
 actual="$(render FIREBASE_PROJECT_ID=p1 CORS_ALLOWED_ORIGINS='')"
 [[ "$actual" == 'Firebase__ProjectId: "p1"' ]] || fail "empty lists rendered as:

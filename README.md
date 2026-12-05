@@ -231,7 +231,7 @@ Do these steps once, in this order. Secrets are typed into hidden prompts and ne
   gcloud run services update-traffic lifepuzzle-api --to-revisions <revision>=100 --region europe-west3
   ```
 
-  This doesn't undo migrations. The next merge to `main` sends traffic to the new revision again.
+  This doesn't undo migrations. The next merge to `main` deploys and sends all traffic to the new revision again; to undo the rollback without a merge, run `gcloud run services update-traffic lifepuzzle-api --to-latest --region europe-west3`.
 - **Rotating a Neon password:** change it in Neon, or re-run `neon-setup.sql` for `lifepuzzle_app`. Then add a new secret version, either with `deploy/bootstrap.sh` (answer `y` for that secret) or with `printf '%s' '<connection string>' | gcloud secrets versions add neon-pooled-connection --data-file=-`. Finally re-run the last workflow run. Cloud Run reads `:latest` when it deploys a revision.
 - **Writing migrations:** migrations run before the new revision goes live, while the old revision is still serving requests. Don't drop or rename a column or table the running code uses. Stop using it in one merge, and remove it in a later one.
 - **Cold starts:** after a while without traffic, the first request can take a few seconds while Cloud Run and Neon both wake up. `--min-instances 1` removes the Cloud Run part, at a monthly cost.

@@ -110,6 +110,8 @@ jobs:
             --set-secrets ConnectionStrings__DefaultConnection=neon-pooled-connection:latest \
             --env-vars-file "$RUNNER_TEMP/env.yaml" \
             --quiet
+          # A rollback pins traffic to an old revision; every merge to main must go live again.
+          gcloud run services update-traffic lifepuzzle-api --region "$GCP_REGION" --to-latest --quiet
 
       - name: Summary
         run: |

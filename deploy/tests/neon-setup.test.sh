@@ -52,6 +52,11 @@ expect_fail() {
 run_setup 'first-Pass-1' >/dev/null || fail "first run of neon-setup.sql"
 run_setup 'second-Pass-2' >/dev/null || fail "second run of neon-setup.sql (must be re-runnable)"
 
+# A missing or empty password fails (non-zero exit) and leaves the role's password alone;
+# the second-Pass-2 sign-ins below prove it was not cleared.
+expect_fail "setup without app_password" as_owner -f - <"$setup_sql"
+expect_fail "setup with an empty app_password" run_setup ''
+
 # A table created after setup, by the owner, the way a migration creates one.
 as_owner -c 'CREATE TABLE probe (id serial PRIMARY KEY, name text);' >/dev/null
 

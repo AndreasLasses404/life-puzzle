@@ -16,10 +16,13 @@ emit() {
   printf '%s: "%s"\n' "$key" "$value"
 }
 
-# Prints <key>__0, <key>__1, ... for the non-blank items of a comma-separated list.
+# Prints <key>__0, <key>__1, ... for the non-blank items of a list separated by commas or
+# newlines (one per line is how values are often typed into GitHub's UI).
 emit_list() {
   local key="$1" list="$2" item index=0
   local -a items
+  list="${list//$'\r'/}"
+  list="${list//$'\n'/,}"
   IFS=',' read -r -a items <<<"$list"
   for item in "${items[@]}"; do
     item="${item#"${item%%[![:space:]]*}"}"

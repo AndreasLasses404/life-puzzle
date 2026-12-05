@@ -26,6 +26,9 @@ if [[ -z "$PROJECT_ID" ]]; then
   exit 1
 fi
 
+# Every gcloud call below targets PROJECT_ID, even when gcloud's config names another project.
+export CLOUDSDK_CORE_PROJECT="$PROJECT_ID"
+
 sa_email() { echo "$1@$PROJECT_ID.iam.gserviceaccount.com"; }
 API_SA="$(sa_email lifepuzzle-api)"
 MIGRATIONS_SA="$(sa_email lifepuzzle-migrations)"

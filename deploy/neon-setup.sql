@@ -7,10 +7,15 @@
 
 \set ON_ERROR_STOP on
 
+-- A missing or empty password fails (non-zero exit) before anything changes; an empty one
+-- would otherwise clear the password and lock the API out.
 \if :{?app_password}
+  SELECT :'app_password' = '' AS app_password_empty \gset
 \else
-  \echo 'Pass the role password: -v app_password=...'
-  \quit
+  \set app_password_empty true
+\endif
+\if :app_password_empty
+  DO $$ BEGIN RAISE EXCEPTION 'Pass a non-empty role password: -v app_password=...'; END $$;
 \endif
 
 -- psql variables are not expanded inside DO blocks, so conditional statements go through \gexec.
