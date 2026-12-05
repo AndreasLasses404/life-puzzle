@@ -1,4 +1,5 @@
 using LifePuzzle.Domain.GroceryLists;
+using LifePuzzle.Domain.Pantry;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -19,6 +20,9 @@ public sealed class GroceryItemConfiguration : IEntityTypeConfiguration<GroceryI
         builder.Property(i => i.Quantity)
             .HasMaxLength(GroceryItem.MaxQuantityLength);
 
+        builder.Property(i => i.PantryQuantity)
+            .HasPrecision(12, PantryItem.QuantityDecimals);
+
         builder.Property(i => i.CreatedAtUtc)
             .IsRequired();
 
@@ -28,5 +32,11 @@ public sealed class GroceryItemConfiguration : IEntityTypeConfiguration<GroceryI
             .WithMany()
             .HasForeignKey(i => i.GroceryListId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // Deleting a pantry item only unlinks the grocery items that restock it.
+        builder.HasOne<PantryItem>()
+            .WithMany()
+            .HasForeignKey(i => i.PantryItemId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

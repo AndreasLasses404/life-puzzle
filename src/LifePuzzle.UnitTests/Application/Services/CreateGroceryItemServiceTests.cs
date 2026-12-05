@@ -12,6 +12,7 @@ public class CreateGroceryItemServiceTests
 {
     private readonly Mock<IGroceryListRepository> _listRepository = new();
     private readonly Mock<IGroceryItemRepository> _itemRepository = new();
+    private readonly Mock<IPantryItemRepository> _pantryRepository = new();
     private readonly Mock<IGroceryListNotifier> _notifier = new();
     private readonly CreateGroceryItemService _service;
     private readonly Guid _householdId = Guid.NewGuid();
@@ -19,7 +20,7 @@ public class CreateGroceryItemServiceTests
 
     public CreateGroceryItemServiceTests()
     {
-        _service = new CreateGroceryItemService(_listRepository.Object, _itemRepository.Object, _notifier.Object);
+        _service = new CreateGroceryItemService(_listRepository.Object, _itemRepository.Object, _pantryRepository.Object, _notifier.Object);
         _list = GroceryList.Create(_householdId, "Weekly");
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
     }
@@ -62,6 +63,40 @@ public class CreateGroceryItemServiceTests
         Assert.Equal("GroceryList.Full", result.Error!.Code);
         _itemRepository.Verify(r => r.Add(It.IsAny<GroceryItem>()), Times.Never);
         _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LinkedWithoutQuantity_LinksWithDefaultQuantity()
+    {
+        var pantryItemId = Guid.NewGuid();
+        _pantryRepository.Setup(r => r.ExistsAsync(_householdId, pantryItemId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await _service.ExecuteAsync(
+            new CreateGroceryItemCommand(new GroceryListKey(_householdId, _list.Id), new CreateGroceryItemRequest { Name = "Milk", PantryItemId = pantryItemId }),
+            CancellationToken.None);
+
+        Assert.Equal((pantryItemId, 1m), (result.Value.PantryItemId, result.Value.PantryQuantity));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LinkedToOtherHouseholdsPantryItem_ReturnsValidationError()
+    {
+        var result = await _service.ExecuteAsync(
+            new CreateGroceryItemCommand(new GroceryListKey(_householdId, _list.Id), new CreateGroceryItemRequest { Name = "Milk", PantryItemId = Guid.NewGuid() }),
+            CancellationToken.None);
+
+        Assert.Equal("GroceryItem.PantryItemNotFound", result.Error!.Code);
+        _itemRepository.Verify(r => r.Add(It.IsAny<GroceryItem>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PantryQuantityWithoutPantryItem_ReturnsValidationError()
+    {
+        var result = await _service.ExecuteAsync(
+            new CreateGroceryItemCommand(new GroceryListKey(_householdId, _list.Id), new CreateGroceryItemRequest { Name = "Milk", PantryQuantity = 2m }),
+            CancellationToken.None);
+
+        Assert.Equal("GroceryItem.PantryQuantityWithoutPantryItem", result.Error!.Code);
     }
 
     private CreateGroceryItemCommand Command(Guid listId) =>

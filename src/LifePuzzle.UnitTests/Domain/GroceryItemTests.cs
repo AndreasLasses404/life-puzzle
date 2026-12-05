@@ -54,4 +54,27 @@ public class GroceryItemTests
         Assert.True(item.IsChecked);
         Assert.Equal(listId, item.GroceryListId);
     }
+
+    [Fact]
+    public void Update_WithPantryLink_LinksAndWithoutUnlinks()
+    {
+        var pantryItemId = Guid.NewGuid();
+        var item = GroceryItem.Create(Guid.NewGuid(), "Milk", null, new PantryLink(pantryItemId, 2m));
+
+        Assert.Equal((pantryItemId, 2m), (item.PantryItemId, item.PantryQuantity));
+
+        item.Update("Milk", null, isChecked: true);
+
+        Assert.Null(item.PantryItemId);
+        Assert.Null(item.PantryQuantity);
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("0.0001")]
+    public void PantryLink_WithInvalidQuantity_Throws(string quantity)
+    {
+        Assert.Throws<DomainException>(() => new PantryLink(Guid.NewGuid(), decimal.Parse(quantity, System.Globalization.CultureInfo.InvariantCulture)));
+    }
 }

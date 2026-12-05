@@ -5,6 +5,8 @@ using LifePuzzle.Application.Queries.GetGroceryListById;
 using LifePuzzle.Application.Queries.GetGroceryLists;
 using LifePuzzle.Application.Services.CreateGroceryList;
 using LifePuzzle.Application.Services.DeleteGroceryList;
+using LifePuzzle.Application.Services.ImportLowStockItems;
+using LifePuzzle.Application.Services.PutAwayGroceryList;
 using LifePuzzle.Application.Services.UpdateGroceryList;
 using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.GroceryLists;
@@ -43,6 +45,21 @@ public sealed class GroceryListEndpoints : IEndpoint
             .WithName("DeleteGroceryList")
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Imports and put-aways are applied, not stored, so they have no resource of their own: 200 with the outcome.
+        group.MapPost("/{groceryListId:guid}/low-stock-imports", ImportLowStockItemsAsync)
+            .WithName("ImportLowStockItems")
+            .WithSummary("Add every pantry item that is running low to the list, linked to the pantry.")
+            .Produces<LowStockImportResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapPost("/{groceryListId:guid}/put-aways", PutAwayGroceryListAsync)
+            .WithName("PutAwayGroceryList")
+            .WithSummary("Restock the pantry from the ticked items and remove them from the list.")
+            .Produces<PutAwayResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
     }
 
     private static async Task<IResult> GetGroceryListsAsync(
@@ -88,6 +105,26 @@ public sealed class GroceryListEndpoints : IEndpoint
         var result = await service.ExecuteAsync(
             new UpdateGroceryListCommand(new GroceryListKey(householdId, groceryListId), request),
             cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> ImportLowStockItemsAsync(
+        Guid householdId,
+        Guid groceryListId,
+        IImportLowStockItemsService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(new GroceryListKey(householdId, groceryListId), cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> PutAwayGroceryListAsync(
+        Guid householdId,
+        Guid groceryListId,
+        IPutAwayGroceryListService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(new GroceryListKey(householdId, groceryListId), cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }
 

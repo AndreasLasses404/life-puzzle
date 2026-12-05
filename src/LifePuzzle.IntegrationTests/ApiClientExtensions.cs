@@ -7,6 +7,7 @@ using LifePuzzle.Contracts.Households;
 using LifePuzzle.Contracts.Invitations;
 using LifePuzzle.Contracts.Members;
 using LifePuzzle.Contracts.Months;
+using LifePuzzle.Contracts.Pantry;
 
 namespace LifePuzzle.IntegrationTests;
 
@@ -108,6 +109,21 @@ internal static class ApiClientExtensions
         return await ReadCreatedAsync<GroceryItemResponse>(response);
     }
 
+
+    public static async Task<PantryItemResponse> CreatePantryItemAsync(
+        this HttpClient client,
+        Guid householdId,
+        string name,
+        decimal quantity,
+        decimal? lowStockThreshold = null)
+    {
+        var response = await client.PostAsJsonAsync(
+            $"/api/households/{householdId}/pantry-items",
+            new CreatePantryItemRequest { Name = name, Quantity = quantity, LowStockThreshold = lowStockThreshold });
+
+        return await ReadCreatedAsync<PantryItemResponse>(response);
+    }
+
     public static Task<HttpResponseMessage> SetMonthStatusAsync(this HttpClient client, Guid householdId, Guid monthId, string status) =>
         client.PutAsJsonAsync(
             $"/api/households/{householdId}/months/{monthId}/status",
@@ -151,6 +167,7 @@ internal static class ApiClientExtensions
         var body = await response.Content.ReadFromJsonAsync<T>();
         Assert.NotNull(body);
         return body;
+
     }
 
     internal static async Task<T> ReadCreatedAsync<T>(HttpResponseMessage response)

@@ -25,9 +25,27 @@ public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItem
     public Task<int> CountAsync(Guid groceryListId, CancellationToken cancellationToken) =>
         dbContext.GroceryItems.CountAsync(i => i.GroceryListId == groceryListId, cancellationToken);
 
+    public async Task<IReadOnlyList<GroceryItem>> GetCheckedAsync(Guid groceryListId, CancellationToken cancellationToken) =>
+        await dbContext.GroceryItems
+            .Where(i => i.GroceryListId == groceryListId && i.IsChecked)
+            .ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlySet<Guid>> GetLinkedPantryItemIdsAsync(Guid groceryListId, CancellationToken cancellationToken)
+    {
+        var ids = await dbContext.GroceryItems.AsNoTracking()
+            .Where(i => i.GroceryListId == groceryListId && i.PantryItemId != null)
+            .Select(i => i.PantryItemId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        return ids.ToHashSet();
+    }
+
     public void Add(GroceryItem item) => dbContext.GroceryItems.Add(item);
 
     public void Remove(GroceryItem item) => dbContext.GroceryItems.Remove(item);
+
+    public void RemoveRange(IEnumerable<GroceryItem> items) => dbContext.GroceryItems.RemoveRange(items);
 
     public Task SaveChangesAsync(CancellationToken cancellationToken) => dbContext.SaveChangesAsync(cancellationToken);
 

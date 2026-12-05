@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using LifePuzzle.Contracts.Common;
 
 namespace LifePuzzle.Contracts.GroceryLists;
 
@@ -10,4 +11,11 @@ public sealed class CreateGroceryItemRequest
 
     [MaxLength(50)]
     public string? Quantity { get; init; }
+
+    /// <summary>Links the item to the pantry item it restocks when the list is put away. Omit to leave it unlinked.</summary>
+    public Guid? PantryItemId { get; init; }
+
+    /// <summary>How much to add to the linked pantry item, in its unit. Defaults to 1 when linked.</summary>
+    [Quantity(AllowZero = false)]
+    public decimal? PantryQuantity { get; init; }
 }
