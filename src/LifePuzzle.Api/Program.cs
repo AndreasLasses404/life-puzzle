@@ -21,6 +21,10 @@ builder.Services.AddEndpoints(Assembly.GetExecutingAssembly());
 
 builder.Services.AddValidation();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
+// Throw binding failures in every environment (the default is Development only), so the handler above answers
+// them with the same Problem Details everywhere instead of an empty 400 outside Development.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddHealthChecks();
 builder.Services.AddConfiguredCors(builder.Configuration);
 builder.Services.AddRealtime();

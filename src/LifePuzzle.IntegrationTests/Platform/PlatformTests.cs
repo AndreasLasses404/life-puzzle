@@ -1,4 +1,7 @@
 using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 
 namespace LifePuzzle.IntegrationTests.Platform;
 
@@ -17,6 +20,19 @@ public class PlatformTests : IClassFixture<IntegrationTestWebAppFactory>
         var response = await _client.GetAsync("/health");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("?page=not-a-number")]
+    [InlineData("?pageSize=")]
+    public async Task Get_WithAnUnbindableQueryParameter_ReturnsBadRequestProblemDetails(string query)
+    {
+        var response = await _client.GetAsync("/api/households" + query);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.Equal(StatusCodes.Status400BadRequest, problem?.Status);
     }
 
     [Fact]
