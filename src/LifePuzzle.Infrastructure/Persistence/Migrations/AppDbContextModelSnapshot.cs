@@ -304,12 +304,11 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateOnly?>("FrozenOn")
+                        .HasColumnType("date");
+
                     b.Property<Guid>("HouseholdId")
                         .HasColumnType("uuid");
-
-                    b.Property<string>("Location")
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
 
                     b.Property<decimal?>("LowStockThreshold")
                         .HasPrecision(12, 3)
@@ -323,6 +322,10 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.Property<decimal>("Quantity")
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)");
+
+                    b.Property<string>("StoragePlace")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<string>("Unit")
                         .HasMaxLength(20)

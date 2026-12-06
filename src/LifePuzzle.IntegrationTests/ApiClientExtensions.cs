@@ -109,17 +109,27 @@ internal static class ApiClientExtensions
         return await ReadCreatedAsync<GroceryItemResponse>(response);
     }
 
-
     public static async Task<PantryItemResponse> CreatePantryItemAsync(
         this HttpClient client,
         Guid householdId,
         string name,
         decimal quantity,
-        decimal? lowStockThreshold = null)
+        decimal? lowStockThreshold = null,
+        DateOnly? bestBefore = null,
+        string? storagePlace = null,
+        DateOnly? frozenOn = null)
     {
         var response = await client.PostAsJsonAsync(
             $"/api/households/{householdId}/pantry-items",
-            new CreatePantryItemRequest { Name = name, Quantity = quantity, LowStockThreshold = lowStockThreshold });
+            new CreatePantryItemRequest
+            {
+                Name = name,
+                Quantity = quantity,
+                LowStockThreshold = lowStockThreshold,
+                BestBefore = bestBefore,
+                StoragePlace = storagePlace,
+                FrozenOn = frozenOn,
+            });
 
         return await ReadCreatedAsync<PantryItemResponse>(response);
     }
@@ -167,7 +177,6 @@ internal static class ApiClientExtensions
         var body = await response.Content.ReadFromJsonAsync<T>();
         Assert.NotNull(body);
         return body;
-
     }
 
     internal static async Task<T> ReadCreatedAsync<T>(HttpResponseMessage response)

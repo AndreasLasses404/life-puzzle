@@ -27,8 +27,11 @@ public sealed class PantryItemConfiguration : IEntityTypeConfiguration<PantryIte
         builder.Property(i => i.Unit)
             .HasMaxLength(PantryItem.MaxUnitLength);
 
-        builder.Property(i => i.Location)
-            .HasMaxLength(PantryItem.MaxLocationLength);
+        builder.Property(i => i.StoragePlace)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.Property(i => i.FrozenOn);
 
         builder.Property(i => i.CreatedAtUtc)
             .IsRequired();

@@ -7,7 +7,10 @@ using LifePuzzle.Domain.Pantry;
 
 namespace LifePuzzle.Application.Services.CreatePantryItem;
 
-public sealed class CreatePantryItemService(IPantryItemRepository itemRepository, IPantryNotifier notifier)
+public sealed class CreatePantryItemService(
+    IPantryItemRepository itemRepository,
+    IPantryNotifier notifier,
+    TimeProvider timeProvider)
     : ICreatePantryItemService
 {
     public async Task<Result<PantryItemResponse>> ExecuteAsync(CreatePantryItemCommand request, CancellationToken cancellationToken)
@@ -18,13 +21,14 @@ public sealed class CreatePantryItemService(IPantryItemRepository itemRepository
             body.Name,
             body.Quantity,
             body.Unit,
-            body.Location,
+            PantryMapping.ParseStoragePlace(body.StoragePlace),
+            body.FrozenOn,
             body.BestBefore,
             body.LowStockThreshold);
         itemRepository.Add(item);
         await itemRepository.SaveChangesAsync(cancellationToken);
 
-        var response = item.ToResponse();
+        var response = item.ToResponse(timeProvider.Today());
         await notifier.PantryItemCreatedAsync(response);
         return response;
     }
