@@ -16,7 +16,10 @@ using LifePuzzle.Application.Queries.GetMonthEntryById;
 using LifePuzzle.Application.Queries.GetMonthSettlement;
 using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Queries.GetMyInvitations;
+using LifePuzzle.Application.Queries.GetPantryItemById;
+using LifePuzzle.Application.Queries.GetPantryItems;
 using LifePuzzle.Application.Services.AcceptInvitation;
+using LifePuzzle.Application.Services.AdjustPantryItem;
 using LifePuzzle.Application.Services.CreateGroceryItem;
 using LifePuzzle.Application.Services.CreateGroceryList;
 using LifePuzzle.Application.Services.CreateHousehold;
@@ -24,6 +27,7 @@ using LifePuzzle.Application.Services.CreateInvitation;
 using LifePuzzle.Application.Services.CreateMember;
 using LifePuzzle.Application.Services.CreateMonth;
 using LifePuzzle.Application.Services.CreateMonthEntry;
+using LifePuzzle.Application.Services.CreatePantryItem;
 using LifePuzzle.Application.Services.DeleteGroceryItem;
 using LifePuzzle.Application.Services.DeleteGroceryList;
 using LifePuzzle.Application.Services.DeleteHousehold;
@@ -31,6 +35,9 @@ using LifePuzzle.Application.Services.DeleteInvitation;
 using LifePuzzle.Application.Services.DeleteMember;
 using LifePuzzle.Application.Services.DeleteMonth;
 using LifePuzzle.Application.Services.DeleteMonthEntry;
+using LifePuzzle.Application.Services.DeletePantryItem;
+using LifePuzzle.Application.Services.ImportLowStockItems;
+using LifePuzzle.Application.Services.PutAwayGroceryList;
 using LifePuzzle.Application.Services.UnlinkMember;
 using LifePuzzle.Application.Services.UpdateGroceryItem;
 using LifePuzzle.Application.Services.UpdateGroceryList;
@@ -38,6 +45,7 @@ using LifePuzzle.Application.Services.UpdateHousehold;
 using LifePuzzle.Application.Services.UpdateMember;
 using LifePuzzle.Application.Services.UpdateMonth;
 using LifePuzzle.Application.Services.UpdateMonthEntry;
+using LifePuzzle.Application.Services.UpdatePantryItem;
 using LifePuzzle.Application.Settlements;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -94,6 +102,15 @@ public static class DependencyInjection
         services.AddScoped<ICreateGroceryItemService, CreateGroceryItemService>();
         services.AddScoped<IUpdateGroceryItemService, UpdateGroceryItemService>();
         services.AddScoped<IDeleteGroceryItemService, DeleteGroceryItemService>();
+        services.AddScoped<IImportLowStockItemsService, ImportLowStockItemsService>();
+        services.AddScoped<IPutAwayGroceryListService, PutAwayGroceryListService>();
+
+        services.AddScoped<IGetPantryItemsQuery, GetPantryItemsQuery>();
+        services.AddScoped<IGetPantryItemByIdQuery, GetPantryItemByIdQuery>();
+        services.AddScoped<ICreatePantryItemService, CreatePantryItemService>();
+        services.AddScoped<IUpdatePantryItemService, UpdatePantryItemService>();
+        services.AddScoped<IAdjustPantryItemService, AdjustPantryItemService>();
+        services.AddScoped<IDeletePantryItemService, DeletePantryItemService>();
 
         return services;
     }

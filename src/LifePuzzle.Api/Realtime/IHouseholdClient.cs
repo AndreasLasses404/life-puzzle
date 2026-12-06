@@ -1,13 +1,14 @@
 using LifePuzzle.Contracts.GroceryLists;
+using LifePuzzle.Contracts.Pantry;
 
 namespace LifePuzzle.Api.Realtime;
 
 /// <summary>
-/// The events <see cref="GroceryListHub"/> pushes to clients. Each method name is the event name the
-/// client subscribes to (e.g. <c>connection.on("GroceryItemUpdated", item => ...)</c>).
+/// The events <see cref="HouseholdHub"/> pushes to clients. Each method name is the event name the
+/// client subscribes to (e.g. <c>connection.on("PantryItemUpdated", item => ...)</c>).
 /// Created/updated events carry the same body the REST endpoints return, so clients upsert by id.
 /// </summary>
-public interface IGroceryListClient
+public interface IHouseholdClient
 {
     Task GroceryListCreated(GroceryListResponse groceryList);
 
@@ -20,4 +21,10 @@ public interface IGroceryListClient
     Task GroceryItemUpdated(GroceryItemResponse item);
 
     Task GroceryItemDeleted(GroceryItemDeletedEvent deleted);
+
+    Task PantryItemCreated(PantryItemResponse item);
+
+    Task PantryItemUpdated(PantryItemResponse item);
+
+    Task PantryItemDeleted(PantryItemDeletedEvent deleted);
 }

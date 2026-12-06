@@ -12,6 +12,7 @@ public class UpdateGroceryItemServiceTests
 {
     private readonly Mock<IGroceryListRepository> _listRepository = new();
     private readonly Mock<IGroceryItemRepository> _itemRepository = new();
+    private readonly Mock<IPantryItemRepository> _pantryRepository = new();
     private readonly Mock<IGroceryListNotifier> _notifier = new();
     private readonly UpdateGroceryItemService _service;
     private readonly Guid _householdId = Guid.NewGuid();
@@ -20,7 +21,7 @@ public class UpdateGroceryItemServiceTests
 
     public UpdateGroceryItemServiceTests()
     {
-        _service = new UpdateGroceryItemService(_listRepository.Object, _itemRepository.Object, _notifier.Object);
+        _service = new UpdateGroceryItemService(_listRepository.Object, _itemRepository.Object, _pantryRepository.Object, _notifier.Object);
         _list = GroceryList.Create(_householdId, "Weekly");
         _item = GroceryItem.Create(_list.Id, "Milk", null);
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);

@@ -12,5 +12,14 @@ public static class GroceryListMapping
         new(list.Id, list.HouseholdId, list.Name, items.Select(ToResponse).ToList(), list.CreatedAtUtc, list.UpdatedAtUtc);
 
     public static GroceryItemResponse ToResponse(this GroceryItem item) =>
-        new(item.Id, item.GroceryListId, item.Name, item.Quantity, item.IsChecked, item.CreatedAtUtc, item.UpdatedAtUtc);
+        new(
+            item.Id,
+            item.GroceryListId,
+            item.Name,
+            item.Quantity,
+            item.IsChecked,
+            item.PantryItemId,
+            item.PantryItemId is null ? null : item.PantryQuantity,
+            item.CreatedAtUtc,
+            item.UpdatedAtUtc);
 }
