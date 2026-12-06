@@ -242,12 +242,31 @@ Authorization: Bearer {{token}}
 GET {{host}}/api/households/{{householdId}}/pantry-items?lowStock=true
 Authorization: Bearer {{token}}
 
+### Expiring within 3 days of today (UTC), expired included
+GET {{host}}/api/households/{{householdId}}/pantry-items?expiringSoon=true
+Authorization: Bearer {{token}}
+
+### Home "needs attention": low stock or expiring soon, expiring first
+GET {{host}}/api/households/{{householdId}}/pantry-items?needsAttention=true
+Authorization: Bearer {{token}}
+
+### Filters combine with AND: Fridge items that are expiring soon (storagePlace: Fridge, Freezer or Cupboard)
+GET {{host}}/api/households/{{householdId}}/pantry-items?storagePlace=Fridge&expiringSoon=true
+Authorization: Bearer {{token}}
+
 ###
 POST {{host}}/api/households/{{householdId}}/pantry-items
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "name": "Eggs", "quantity": 12, "unit": "pcs", "location": "Fridge", "bestBefore": "2026-12-20", "lowStockThreshold": 4 }
+{ "name": "Eggs", "quantity": 12, "unit": "pcs", "storagePlace": "Fridge", "bestBefore": "2026-12-20", "lowStockThreshold": 4 }
+
+### frozenOn is only allowed with storagePlace Freezer
+POST {{host}}/api/households/{{householdId}}/pantry-items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Peas", "quantity": 2, "unit": "bags", "storagePlace": "Freezer", "frozenOn": "2026-11-20" }
 
 ###
 GET {{host}}/api/households/{{householdId}}/pantry-items/{{pantryItemId}}
@@ -258,7 +277,7 @@ PUT {{host}}/api/households/{{householdId}}/pantry-items/{{pantryItemId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "name": "Eggs", "quantity": 10, "unit": "pcs", "location": "Fridge", "lowStockThreshold": 4 }
+{ "name": "Eggs", "quantity": 10, "unit": "pcs", "storagePlace": "Fridge", "lowStockThreshold": 4 }
 
 ###
 POST {{host}}/api/households/{{householdId}}/pantry-items/{{pantryItemId}}/adjustments

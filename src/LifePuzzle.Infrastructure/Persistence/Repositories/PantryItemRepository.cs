@@ -16,18 +16,42 @@ public sealed class PantryItemRepository(AppDbContext dbContext) : IPantryItemRe
 
     public async Task<(IReadOnlyList<PantryItem> Items, int TotalCount)> GetPagedAsync(
         Guid householdId,
-        bool lowStockOnly,
+        PantryItemFilter filter,
         int skip,
         int take,
         CancellationToken cancellationToken)
     {
+        // The cutoff (today + the expiring-soon window) comes from the caller's clock; EF only sees a constant.
+        var cutoff = filter.ExpiryCutoff;
         var query = dbContext.PantryItems.AsNoTracking().Where(i => i.HouseholdId == householdId);
-        if (lowStockOnly)
+        if (filter.LowStock)
         {
             query = query.Where(IsLowStock);
         }
 
-        var ordered = query.OrderBy(i => i.Name).ThenBy(i => i.Id);
+        if (filter.ExpiringSoon)
+        {
+            query = query.Where(i => i.BestBefore != null && i.BestBefore <= cutoff);
+        }
+
+        if (filter.NeedsAttention)
+        {
+            query = query.Where(i => (i.BestBefore != null && i.BestBefore <= cutoff)
+                || (i.LowStockThreshold != null && i.Quantity <= i.LowStockThreshold));
+        }
+
+        if (filter.StoragePlace is { } place)
+        {
+            query = query.Where(i => i.StoragePlace == place);
+        }
+
+        var ordered = filter.NeedsAttention
+            ? query
+                .OrderBy(i => i.BestBefore != null && i.BestBefore <= cutoff ? 0 : 1)
+                .ThenBy(i => i.BestBefore != null && i.BestBefore <= cutoff ? i.BestBefore : null)
+                .ThenBy(i => i.Name)
+                .ThenBy(i => i.Id)
+            : query.OrderBy(i => i.Name).ThenBy(i => i.Id);
 
         var totalCount = await ordered.CountAsync(cancellationToken);
         var items = await ordered.Skip(skip).Take(take).ToListAsync(cancellationToken);

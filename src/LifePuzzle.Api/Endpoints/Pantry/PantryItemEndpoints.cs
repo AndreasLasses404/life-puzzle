@@ -61,11 +61,20 @@ public sealed class PantryItemEndpoints : IEndpoint
         IGetPantryItemsQuery query,
         CancellationToken cancellationToken,
         bool lowStock = false,
+        bool expiringSoon = false,
+        bool needsAttention = false,
+        string? storagePlace = null,
         int page = 1,
         int pageSize = 20)
     {
         var result = await query.ExecuteAsync(
-            new GetPantryItemsRequest(householdId, lowStock, new PagedRequest(page, pageSize)),
+            new GetPantryItemsRequest(
+                householdId,
+                lowStock,
+                expiringSoon,
+                needsAttention,
+                storagePlace,
+                new PagedRequest(page, pageSize)),
             cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }
