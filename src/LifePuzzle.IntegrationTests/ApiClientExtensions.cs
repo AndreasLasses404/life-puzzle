@@ -114,11 +114,22 @@ internal static class ApiClientExtensions
         Guid householdId,
         string name,
         decimal quantity,
-        decimal? lowStockThreshold = null)
+        decimal? lowStockThreshold = null,
+        DateOnly? bestBefore = null,
+        string? storagePlace = null,
+        DateOnly? frozenOn = null)
     {
         var response = await client.PostAsJsonAsync(
             $"/api/households/{householdId}/pantry-items",
-            new CreatePantryItemRequest { Name = name, Quantity = quantity, LowStockThreshold = lowStockThreshold });
+            new CreatePantryItemRequest
+            {
+                Name = name,
+                Quantity = quantity,
+                LowStockThreshold = lowStockThreshold,
+                BestBefore = bestBefore,
+                StoragePlace = storagePlace,
+                FrozenOn = frozenOn,
+            });
 
         return await ReadCreatedAsync<PantryItemResponse>(response);
     }

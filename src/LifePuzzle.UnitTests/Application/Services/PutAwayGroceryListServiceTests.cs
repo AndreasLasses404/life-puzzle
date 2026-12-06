@@ -28,9 +28,10 @@ public class PutAwayGroceryListServiceTests
             _itemRepository.Object,
             _pantryRepository.Object,
             _groceryNotifier.Object,
-            _pantryNotifier.Object);
+            _pantryNotifier.Object,
+            new FixedTimeProvider(new DateTimeOffset(2026, 12, 6, 12, 0, 0, TimeSpan.Zero)));
         _list = GroceryList.Create(_householdId, "Weekly");
-        _milk = PantryItem.Create(_householdId, "Milk", 1m, "l", null, null, 1m);
+        _milk = PantryItem.Create(_householdId, "Milk", 1m, "l", null, null, null, 1m);
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
         _pantryRepository
             .Setup(r => r.GetManyAsync(_householdId, It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(_milk.Id)), It.IsAny<CancellationToken>()))

@@ -19,7 +19,8 @@ public sealed class PutAwayGroceryListService(
     IGroceryItemRepository itemRepository,
     IPantryItemRepository pantryRepository,
     IGroceryListNotifier groceryNotifier,
-    IPantryNotifier pantryNotifier)
+    IPantryNotifier pantryNotifier,
+    TimeProvider timeProvider)
     : IPutAwayGroceryListService
 {
     public async Task<Result<PutAwayResponse>> ExecuteAsync(GroceryListKey request, CancellationToken cancellationToken)
@@ -57,7 +58,8 @@ public sealed class PutAwayGroceryListService(
             return Result.Failure<PutAwayResponse>(GroceryListErrors.PutAwayConflict());
         }
 
-        var restocked = pantryItems.Select(PantryMapping.ToResponse).ToList();
+        var today = timeProvider.Today();
+        var restocked = pantryItems.Select(i => i.ToResponse(today)).ToList();
         foreach (var pantryItem in restocked)
         {
             await pantryNotifier.PantryItemUpdatedAsync(pantryItem);

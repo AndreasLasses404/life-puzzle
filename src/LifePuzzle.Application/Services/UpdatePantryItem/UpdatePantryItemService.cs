@@ -8,7 +8,10 @@ using LifePuzzle.Contracts.Pantry;
 
 namespace LifePuzzle.Application.Services.UpdatePantryItem;
 
-public sealed class UpdatePantryItemService(IPantryItemRepository itemRepository, IPantryNotifier notifier)
+public sealed class UpdatePantryItemService(
+    IPantryItemRepository itemRepository,
+    IPantryNotifier notifier,
+    TimeProvider timeProvider)
     : IUpdatePantryItemService
 {
     public async Task<Result<PantryItemResponse>> ExecuteAsync(UpdatePantryItemCommand request, CancellationToken cancellationToken)
@@ -20,7 +23,14 @@ public sealed class UpdatePantryItemService(IPantryItemRepository itemRepository
         }
 
         var body = request.Body;
-        item.Update(body.Name, body.Quantity, body.Unit, body.Location, body.BestBefore, body.LowStockThreshold);
+        item.Update(
+            body.Name,
+            body.Quantity,
+            body.Unit,
+            PantryMapping.ParseStoragePlace(body.StoragePlace),
+            body.FrozenOn,
+            body.BestBefore,
+            body.LowStockThreshold);
         try
         {
             await itemRepository.SaveChangesAsync(cancellationToken);
@@ -30,7 +40,7 @@ public sealed class UpdatePantryItemService(IPantryItemRepository itemRepository
             return Result.Failure<PantryItemResponse>(PantryErrors.ChangedConcurrently(item.Id));
         }
 
-        var response = item.ToResponse();
+        var response = item.ToResponse(timeProvider.Today());
         await notifier.PantryItemUpdatedAsync(response);
         return response;
     }
