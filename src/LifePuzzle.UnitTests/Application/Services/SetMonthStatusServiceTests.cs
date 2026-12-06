@@ -45,6 +45,7 @@ public class SetMonthStatusServiceTests
 
         Assert.True(result.IsSuccess);
         Assert.Equal(first, result.Value.SettledAtUtc);
+        _monthRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -69,6 +70,7 @@ public class SetMonthStatusServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(MonthStatus.Open, _month.Status);
         Assert.Null(_month.SettledAtUtc);
+        _monthRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Theory]

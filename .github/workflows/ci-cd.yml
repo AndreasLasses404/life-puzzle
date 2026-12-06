@@ -1,0 +1,121 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore LifePuzzle.slnx
+
+      - name: Build
+        run: dotnet build LifePuzzle.slnx --no-restore -c Release
+
+      - name: Unit tests
+        run: dotnet test src/LifePuzzle.UnitTests --no-build -c Release
+
+      # Testcontainers uses the Docker engine that comes on the runner.
+      - name: Integration tests
+        run: dotnet test src/LifePuzzle.IntegrationTests --no-build -c Release
+
+      - name: Shellcheck deploy scripts
+        run: shellcheck deploy/*.sh deploy/tests/*.sh
+
+      - name: Env-vars renderer tests
+        run: bash deploy/tests/render-env-vars.test.sh
+
+      - name: Neon setup script tests
+        run: bash deploy/tests/neon-setup.test.sh
+
+  deploy:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    # The repository is public, so its logs are too. Actions prints each step's env values in the
+    # log, so the creator email is a secret (masked as ***), not a variable.
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION }}
+      REGISTRY: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/lifepuzzle
+      SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Docker login to Artifact Registry
+        run: gcloud auth configure-docker "$GCP_REGION-docker.pkg.dev" --quiet
+
+      - name: Build and push images
+        run: |
+          docker build -t "$REGISTRY/lifepuzzle-api:$SHA" .
+          docker build --target migrations -t "$REGISTRY/lifepuzzle-migrations:$SHA" .
+          docker push "$REGISTRY/lifepuzzle-api:$SHA"
+          docker push "$REGISTRY/lifepuzzle-migrations:$SHA"
+
+      # A failed migration fails the job here, before the API is deployed.
+      - name: Run migrations
+        run: |
+          gcloud run jobs deploy lifepuzzle-migrations \
+            --image "$REGISTRY/lifepuzzle-migrations:$SHA" \
+            --region "$GCP_REGION" \
+            --service-account "lifepuzzle-migrations@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
+            --set-secrets MIGRATIONS_CONNECTION_STRING=neon-direct-connection:latest \
+            --max-retries 0 \
+            --quiet
+          gcloud run jobs execute lifepuzzle-migrations --region "$GCP_REGION" --wait
+
+      - name: Render API settings
+        env:
+          # The Firebase project (sign-in) is separate from the Google Cloud project the API runs in.
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+          CORS_ALLOWED_ORIGINS: ${{ vars.CORS_ALLOWED_ORIGINS }}
+          HOUSEHOLD_CREATOR_EMAILS: ${{ secrets.HOUSEHOLD_CREATOR_EMAILS }}
+        run: bash deploy/render-env-vars.sh > "$RUNNER_TEMP/env.yaml"
+
+      - name: Deploy API
+        run: |
+          gcloud run deploy lifepuzzle-api \
+            --image "$REGISTRY/lifepuzzle-api:$SHA" \
+            --region "$GCP_REGION" \
+            --service-account "lifepuzzle-api@$GCP_PROJECT_ID.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --max-instances 1 \
+            --timeout 3600 \
+            --startup-probe httpGet.path=/health,httpGet.port=8080,periodSeconds=3,failureThreshold=20 \
+            --liveness-probe httpGet.path=/health,httpGet.port=8080,periodSeconds=30 \
+            --set-secrets ConnectionStrings__DefaultConnection=neon-pooled-connection:latest \
+            --env-vars-file "$RUNNER_TEMP/env.yaml" \
+            --quiet
+          # A rollback pins traffic to an old revision; every merge to main must go live again.
+          gcloud run services update-traffic lifepuzzle-api --region "$GCP_REGION" --to-latest --quiet
+
+      - name: Summary
+        run: |
+          url="$(gcloud run services describe lifepuzzle-api --region "$GCP_REGION" --format='value(status.url)')"
+          echo "Deployed: $url" >> "$GITHUB_STEP_SUMMARY"

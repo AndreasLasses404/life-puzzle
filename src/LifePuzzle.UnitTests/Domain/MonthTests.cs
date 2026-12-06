@@ -129,7 +129,7 @@ public class MonthTests
         month.Settle(now);
 
         Assert.Equal(MonthStatus.Settled, month.Status);
-        Assert.Equal(now, month.SettledAtUtc);
+        Assert.Equal(MicrosecondPrecision(now), month.SettledAtUtc);
         Assert.True(month.IsSettled);
     }
 
@@ -142,8 +142,11 @@ public class MonthTests
 
         month.Settle(first.AddHours(1));
 
-        Assert.Equal(first, month.SettledAtUtc);
+        Assert.Equal(MicrosecondPrecision(first), month.SettledAtUtc);
     }
+
+    private static DateTimeOffset MicrosecondPrecision(DateTimeOffset value) =>
+        new(value.Ticks - value.Ticks % TimeSpan.TicksPerMicrosecond, value.Offset);
 
     [Fact]
     public void Reopen_SettledMonth_BecomesOpenAndClearsTimestamp()

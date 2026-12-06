@@ -33,10 +33,20 @@ public sealed class SetMonthStatusService(IMonthRepository monthRepository, Time
 
         if (status == MonthStatus.Settled)
         {
+            if (month.IsSettled)
+            {
+                return month.ToResponse();
+            }
+
             month.Settle(timeProvider.GetUtcNow());
         }
         else
         {
+            if (month.Status == MonthStatus.Open)
+            {
+                return month.ToResponse();
+            }
+
             month.Reopen();
         }
 

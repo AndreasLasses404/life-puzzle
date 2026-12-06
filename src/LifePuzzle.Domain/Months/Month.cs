@@ -110,7 +110,9 @@ public sealed class Month : AuditableEntity
         }
 
         Status = MonthStatus.Settled;
-        SettledAtUtc = settledAtUtc;
+        SettledAtUtc = new DateTimeOffset(
+            settledAtUtc.Ticks - settledAtUtc.Ticks % TimeSpan.TicksPerMicrosecond,
+            settledAtUtc.Offset);
     }
 
     /// <summary>Unlocks the month. A New or Settled month becomes Open; an Open month is unchanged.</summary>
