@@ -75,6 +75,72 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(paths.GetProperty($"{monthsPath}/{{monthId}}/status").TryGetProperty("put", out _));
     }
 
+    [Fact]
+    public async Task SwaggerDocument_ScheduleEventResponse_RequiredAndNullableFields()
+    {
+        var schema = await GetSchemaAsync("ScheduleEventResponse");
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        var properties = schema.GetProperty("properties");
+        foreach (var name in new[] { "id", "householdId", "title", "start", "end", "isAllDay", "repeatDays", "createdAtUtc" })
+        {
+            Assert.Contains(name, required);
+            Assert.False(IsNullable(properties.GetProperty(name)), name);
+        }
+
+        foreach (var name in new[] { "memberId", "createdByMemberId", "repeatUntil", "updatedAtUtc" })
+        {
+            Assert.DoesNotContain(name, required);
+            Assert.True(IsNullable(properties.GetProperty(name)), name);
+        }
+
+        Assert.Equal("array", properties.GetProperty("repeatDays").GetProperty("type").GetString());
+        Assert.Equal("date-time", properties.GetProperty("start").GetProperty("format").GetString());
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_ScheduleOccurrenceResponse_RequiredAndNullableFields()
+    {
+        var schema = await GetSchemaAsync("ScheduleOccurrenceResponse");
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        var properties = schema.GetProperty("properties");
+        foreach (var name in new[] { "scheduleEventId", "title", "isAllDay", "start", "end", "isRecurring" })
+        {
+            Assert.Contains(name, required);
+            Assert.False(IsNullable(properties.GetProperty(name)), name);
+        }
+
+        Assert.DoesNotContain("memberId", required);
+        Assert.True(IsNullable(properties.GetProperty("memberId")));
+    }
+
+    [Theory]
+    [InlineData("CreateScheduleEventRequest")]
+    [InlineData("UpdateScheduleEventRequest")]
+    public async Task SwaggerDocument_ScheduleEventRequests_RequireATitle(string schemaName)
+    {
+        var schema = await GetSchemaAsync(schemaName);
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("title", required);
+        Assert.Equal(200, schema.GetProperty("properties").GetProperty("title").GetProperty("maxLength").GetInt32());
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_ScheduleEventsList_DocumentsMemberIdAsAnArrayAndRequiresFromAndTo()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+        var list = document.GetProperty("paths")
+            .GetProperty("/api/households/{householdId}/schedule-events")
+            .GetProperty("get");
+
+        var parameters = list.GetProperty("parameters").EnumerateArray().ToDictionary(p => p.GetProperty("name").GetString()!);
+        Assert.Equal("array", parameters["memberId"].GetProperty("schema").GetProperty("type").GetString());
+        Assert.True(parameters["from"].GetProperty("required").GetBoolean());
+        Assert.True(parameters["to"].GetProperty("required").GetBoolean());
+    }
+
     private async Task<JsonElement> GetSchemaAsync(string name)
     {
         var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
