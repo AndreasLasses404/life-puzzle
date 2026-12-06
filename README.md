@@ -173,52 +173,168 @@ dotnet test src/LifePuzzle.IntegrationTests   # requires Docker (Testcontainers 
 
 ## Deploying to Google Cloud
 
-Target setup: the API on **Cloud Run**, PostgreSQL on **Neon**, the frontend on **Vercel**. Put Cloud Run in the same region as the Neon project.
+The API runs on **Cloud Run** (`europe-west3`, Frankfurt), PostgreSQL on **Neon** (`aws-eu-central-1`, Frankfurt), the frontend on **Vercel**. Both backends are in Frankfurt because every query crosses between them.
 
-### Prerequisites
+### How it works
 
-- A Google Cloud project with Artifact Registry, Cloud Run and Secret Manager enabled.
-- A Neon project. Copy both connection strings and add `SSL Mode=Require;Timeout=30` to each (the timeout covers Neon waking up from idle):
-  - **pooled** (host contains `-pooler`) — used by the API,
-  - **direct** — used by migrations.
-- Secrets in Secret Manager:
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on every pull request and every push to `main` ([Actions tab](https://github.com/AndreasLasses404/life-puzzle/actions)):
+
+1. **test** (pull requests and `main`): build, unit and integration tests, shellcheck and the tests for the `deploy/` scripts.
+2. **deploy** (`main` only, after `test`):
+   1. Builds and pushes both images, tagged with the commit SHA.
+   2. Runs the migrations as the Cloud Run job `lifepuzzle-migrations`, using Neon's direct connection.
+   3. Deploys a new revision of the `lifepuzzle-api` service.
+
+   If the migrations fail, the API isn't deployed.
+
+GitHub signs in to Google Cloud without a stored key (Workload Identity Federation). Only this repository's `main` branch can do so, and only as the `lifepuzzle-deployer` service account. That account can push images and deploy, but can't read any secret.
+
+| Identity | Can |
+|---|---|
+| `lifepuzzle-api` (service runtime) | read secret `neon-pooled-connection` |
+| `lifepuzzle-migrations` (job runtime) | read secret `neon-direct-connection` |
+| `lifepuzzle-deployer` (GitHub Actions) | push to Artifact Registry `lifepuzzle`, administer Cloud Run, run as the two accounts above |
+| Neon role `lifepuzzle_app` (the API) | read and write data; no schema changes |
+| Neon owner role (migrations) | everything |
+
+Migrations never run at API startup outside Development, so API instances can't race each other.
+
+### First-time setup
+
+Do these steps once, in this order, in a WSL terminal in the repository folder (`cd /mnt/c/Users/dewen/projects/life-puzzle`). Passwords and connection strings are typed into hidden prompts or kept in a temporary note. They never go into the repository or a chat.
+
+**Two Google projects, on purpose.** The API runs in its **own Google Cloud project** on a **Free Trial** billing account. A trial account is never charged: when its 90 days or $300 of credit run out, the project simply stops unless you choose to upgrade it. The **Firebase project** is used only for sign-in and stays on the free Spark plan. The API checks Firebase sign-in tokens without needing the two projects to be linked.
+
+#### 1. Database user for the API (Neon, about 5 min)
+
+The API doesn't use Neon's owner account. It uses a user called `lifepuzzle_app`, which can read and write data but can't drop tables.
+
+1. **Get the owner's connection URL.** Neon console → project `dark-hall-55514234` → **Connect**. Set:
+   - branch `production`;
+   - database `life-puzzle`;
+   - role `neondb_owner` (or whichever owner role it lists);
+   - **Connection pooling off**.
+
+   Copy the `postgresql://…` URL it shows. Also check that **Settings** shows region AWS Frankfurt (`aws-eu-central-1`) and Postgres 16.
+2. **Run the setup script:**
+
+   ```bash
+   APP_PASSWORD=$(openssl rand -base64 24 | tr -d '/+=')
+   echo "$APP_PASSWORD"
+   docker run --rm -i postgres:16-alpine psql "<the URL you copied>" -v app_password="$APP_PASSWORD" -f - < deploy/neon-setup.sql
+   ```
+
+   - The first line makes up a random password; the second prints it. **Save it in your password manager** as "Neon lifepuzzle_app".
+   - The last line runs [`deploy/neon-setup.sql`](deploy/neon-setup.sql). It prints lines like `CREATE ROLE` and `GRANT`, and no `ERROR`.
+   - You can run it again at any time; running it with a new password changes the password. Tables that later migrations create are granted to `lifepuzzle_app` automatically.
+
+#### 2. Two connection strings (Neon, about 5 min)
+
+Put these in a temporary note; you'll paste them in step 4 and then delete the note. In the **Connect** dialog, switch the snippet dropdown to **.NET**, because the API needs the `Host=…;Database=…;` form, not the URL.
+
+- **A. Direct, used by migrations:**
+  - Settings: pooling **off**, the owner role.
+  - Copy the .NET string, then add `;Timeout=30` to the end.
+- **B. Pooled, used by the API:**
+  - Settings: pooling **on** (the host now contains `-pooler`).
+  - Copy the .NET string. Change `Username=` to `lifepuzzle_app`, and set `Password=` to the password from step 1.
+  - Add `;Timeout=30` to the end.
+
+If a string doesn't already contain `SSL Mode`, also add `;SSL Mode=Require`. The timeout covers Neon waking up after being idle.
+
+#### 3. Google Cloud project on the Free Trial (about 5 min)
+
+1. Open https://console.cloud.google.com.
+   - If you've never used Google Cloud, accept the **Free Trial** offer. It asks for a card to verify your identity; that's a temporary hold, not a charge.
+   - **Don't click "Activate full account"**. Staying on the trial is what guarantees no charges.
+2. Create a new project, for example named `life-puzzle-api` (project picker at the top → **New project**). Write down its **Project ID**.
+3. Check that the project uses the trial billing account: **Billing** in the left menu should show "My Billing Account" (the trial). If it says the project has no billing account, choose **Link a billing account** and pick the trial account.
+
+#### 4. Set up the Google Cloud project (about 10 min)
+
+You need your **Firebase** project id too. It's in the Firebase console → ⚙️ **Project settings** → **Project ID**, and it's the same value as `FIREBASE_PROJECT_ID` in your `.env`.
 
 ```bash
-printf '%s' "<pooled connection string>" | gcloud secrets create neon-pooled-connection --data-file=-
-printf '%s' "<direct connection string>" | gcloud secrets create neon-direct-connection --data-file=-
+gcloud auth login
+gcloud config set project <the new project's id>
+FIREBASE_PROJECT_ID=<your Firebase project id> deploy/bootstrap.sh
 ```
 
-### Build and push the images
+- `gcloud auth login` opens a browser; sign in with the Google account you used in step 3.
+- [`deploy/bootstrap.sh`](deploy/bootstrap.sh) asks three things:
 
-```bash
-REPO=<region>-docker.pkg.dev/<project>/<repository>
-docker build -t $REPO/lifepuzzle-api .
-docker build --target migrations -t $REPO/lifepuzzle-migrations .
-docker push $REPO/lifepuzzle-api
-docker push $REPO/lifepuzzle-migrations
-```
+  | Prompt | Answer |
+  |---|---|
+  | `Paste neon-pooled-connection` | string **B**. Nothing appears as you paste; that's intentional. Press Enter. |
+  | `Paste neon-direct-connection` | string **A**, then Enter. |
+  | `Create the GitHub environment and set these variables with gh?` | `y` |
 
-### Apply migrations (before each deploy that adds migrations)
+- Everything else is automatic. It prints `+ created …` or `✓ exists …` lines for each step:
+  - billing check;
+  - APIs;
+  - secrets;
+  - image repository, which keeps the 10 most recent versions of each image;
+  - service accounts and their permissions;
+  - the keyless sign-in GitHub uses to deploy.
+- It never prints your passwords. It can be re-run; when it asks whether to add a new version of an existing secret, answer `N` unless you're changing it.
 
-```bash
-gcloud run jobs deploy lifepuzzle-migrations --image $REPO/lifepuzzle-migrations --region <region> \
-  --set-secrets MIGRATIONS_CONNECTION_STRING=neon-direct-connection:latest
-gcloud run jobs execute lifepuzzle-migrations --region <region> --wait
-```
+Now delete the temporary note from step 2.
 
-Migrations never run at API startup outside Development, so several API instances can't race each other.
+#### 5. Two settings in GitHub (about 3 min)
 
-### Deploy the API
+Go to https://github.com/AndreasLasses404/life-puzzle/settings/environments → **production**. Step 4 created it, and it only allows deploys from `main`.
 
-```bash
-gcloud run deploy lifepuzzle-api --image $REPO/lifepuzzle-api --region <region> --allow-unauthenticated \
-  --max-instances 1 --timeout 3600 \
-  --set-secrets ConnectionStrings__DefaultConnection=neon-pooled-connection:latest \
-  --set-env-vars Firebase__ProjectId=<project-id>,Cors__AllowedOrigins__0=https://<your-app>.vercel.app,Households__CreatorEmails__0=<your-google-email>
-```
+- **Environment secrets → Add secret:**
+  - name `HOUSEHOLD_CREATOR_EMAILS`;
+  - value: your Google email (comma-separate several). These people may create households.
+  - It's a secret, not a variable, because the repository's Actions logs are public and GitHub masks secrets as `***`.
+- **Environment variables → Add variable:**
+  - name `CORS_ALLOWED_ORIGINS`;
+  - value: the frontend's address, e.g. `https://<app>.vercel.app`.
+  - Skip this until the frontend is hosted. With none set, browsers can't call the API.
 
-- `--allow-unauthenticated` only means Cloud Run itself doesn't check Google IAM; the API requires a Firebase sign-in on every request except `/health`.
-- The container listens on port 8080 (Cloud Run's default). Use `/health` as the startup/liveness probe; it doesn't touch the database, so probes don't keep Neon awake.
-- HTTPS is terminated by Cloud Run; the app reads `X-Forwarded-Proto`/`X-Forwarded-For` and does not redirect to HTTPS itself.
-- `--max-instances 1` keeps every realtime subscriber on the same instance (see [Realtime updates](#realtime-updates)); `--timeout 3600` lets a realtime connection live for the full hour its token is valid instead of Cloud Run's 5-minute default.
-- More frontend origins: `Cors__AllowedOrigins__1=…`, and so on. With no origins configured, browsers can't call the API cross-origin.
+Step 4 already set these variables:
+
+| Name | Value |
+|---|---|
+| `GCP_PROJECT_ID` | the new Google Cloud project |
+| `GCP_REGION` | `europe-west3` |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | printed by `bootstrap.sh` |
+| `GCP_DEPLOYER_SERVICE_ACCOUNT` | printed by `bootstrap.sh` |
+| `FIREBASE_PROJECT_ID` | your Firebase project |
+
+#### 6. Deploy
+
+Merge to `main`. The first run takes about 5 minutes and creates the migration job and the API service. The run's summary in the Actions tab shows the API's URL. Check two things:
+- `<url>/health` should return `200`;
+- `<url>/api/households` without a sign-in should return `401`.
+
+When the frontend has a hosted address:
+- add it to `CORS_ALLOWED_ORIGINS`;
+- add its domain in Firebase → **Authentication → Settings → Authorized domains**.
+
+**When the trial ends** (90 days or $300, whichever comes first), the API stops. You'll get email warnings first. Then you can either upgrade that billing account, with a budget alert, or move the API elsewhere. The Neon database is unaffected either way.
+
+### Day to day
+
+- **Deploying:** merge to `main`. Deploys run one at a time, in order.
+- **Rolling back:** point traffic at an earlier revision:
+
+  ```bash
+  gcloud run revisions list --service lifepuzzle-api --region europe-west3
+  gcloud run services update-traffic lifepuzzle-api --to-revisions <revision>=100 --region europe-west3
+  ```
+
+  This doesn't undo migrations. The next merge to `main` deploys and sends all traffic to the new revision again; to undo the rollback without a merge, run `gcloud run services update-traffic lifepuzzle-api --to-latest --region europe-west3`.
+- **Rotating a Neon password:** change it in Neon, or re-run `neon-setup.sql` for `lifepuzzle_app`. Then add a new secret version, either with `deploy/bootstrap.sh` (answer `y` for that secret) or with `printf '%s' '<connection string>' | gcloud secrets versions add neon-pooled-connection --data-file=-`. Finally re-run the last workflow run. Cloud Run reads `:latest` when it deploys a revision.
+- **Writing migrations:** migrations run before the new revision goes live, while the old revision is still serving requests. Don't drop or rename a column or table the running code uses. Stop using it in one merge, and remove it in a later one.
+- **Cold starts:** after a while without traffic, the first request can take a few seconds while Cloud Run and Neon both wake up. `--min-instances 1` removes the Cloud Run part, at a monthly cost.
+- **Logs:** Cloud Run → `lifepuzzle-api` → Logs. Outside Development the API writes JSON, so fields such as the category and scopes can be searched.
+
+### Cloud Run settings and why
+
+- `--allow-unauthenticated` only means Cloud Run itself doesn't check Google IAM. The API requires a Firebase sign-in on every request except `/health`.
+- The container listens on port 8080 (Cloud Run's default). `/health` is the startup and liveness probe. It doesn't touch the database, so probes don't keep Neon awake.
+- HTTPS is terminated by Cloud Run. The app reads `X-Forwarded-Proto` and `X-Forwarded-For`, and doesn't redirect to HTTPS itself.
+- `--max-instances 1` keeps every realtime subscriber on the same instance (see [Realtime updates](#realtime-updates)). `--timeout 3600` lets a realtime connection live for the full hour its token is valid, instead of Cloud Run's 5-minute default.
+- **Frontend origins** come from `CORS_ALLOWED_ORIGINS`. With none configured, browsers can't call the API cross-origin.
