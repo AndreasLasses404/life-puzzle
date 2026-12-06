@@ -201,6 +201,13 @@ Content-Type: application/json
 
 { "name": "Party" }
 
+### Who is shopping: a member of this household, or null to clear it
+PUT {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/shopper
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "memberId": "{{memberId}}" }
+
 ###
 DELETE {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}
 Authorization: Bearer {{token}}
@@ -212,12 +219,19 @@ Content-Type: application/json
 
 { "name": "Milk", "quantity": "2 l" }
 
+### With an aisle category: Produce, Bakery, MeatAndFish, Dairy, Frozen, DryGoods, Snacks, Drinks, Household or Other
+POST {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Milk", "quantity": "2 l", "category": "Dairy" }
+
 ###
 PUT {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items/{{groceryItemId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "name": "Milk", "quantity": "2 l", "isChecked": true }
+{ "name": "Milk", "quantity": "2 l", "isChecked": true, "category": "Dairy" }
 
 ###
 DELETE {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items/{{groceryItemId}}

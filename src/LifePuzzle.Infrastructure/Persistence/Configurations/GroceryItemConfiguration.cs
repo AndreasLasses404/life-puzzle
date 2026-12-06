@@ -20,6 +20,10 @@ public sealed class GroceryItemConfiguration : IEntityTypeConfiguration<GroceryI
         builder.Property(i => i.Quantity)
             .HasMaxLength(GroceryItem.MaxQuantityLength);
 
+        builder.Property(i => i.Category)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
         builder.Property(i => i.PantryQuantity)
             .HasPrecision(12, PantryItem.QuantityDecimals);
 

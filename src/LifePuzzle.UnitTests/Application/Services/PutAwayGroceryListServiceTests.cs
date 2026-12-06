@@ -33,6 +33,10 @@ public class PutAwayGroceryListServiceTests
         _list = GroceryList.Create(_householdId, "Weekly");
         _milk = PantryItem.Create(_householdId, "Milk", 1m, "l", null, null, null, 1m);
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
+        // Like the real repository, unknown or no ids yield an empty list (loose Moq would return null).
+        _pantryRepository
+            .Setup(r => r.GetManyAsync(_householdId, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
         _pantryRepository
             .Setup(r => r.GetManyAsync(_householdId, It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(_milk.Id)), It.IsAny<CancellationToken>()))
             .ReturnsAsync([_milk]);
@@ -41,8 +45,8 @@ public class PutAwayGroceryListServiceTests
     [Fact]
     public async Task ExecuteAsync_TickedItems_RestocksLinkedAndRemovesAllTicked()
     {
-        var milkA = Ticked(GroceryItem.Create(_list.Id, "Milk", null, new PantryLink(_milk.Id, 2m)));
-        var milkB = Ticked(GroceryItem.Create(_list.Id, "More milk", null, new PantryLink(_milk.Id, 1m)));
+        var milkA = Ticked(GroceryItem.Create(_list.Id, "Milk", null, pantryLink: new PantryLink(_milk.Id, 2m)));
+        var milkB = Ticked(GroceryItem.Create(_list.Id, "More milk", null, pantryLink: new PantryLink(_milk.Id, 1m)));
         var candles = Ticked(GroceryItem.Create(_list.Id, "Candles", null));
         _itemRepository.Setup(r => r.GetCheckedAsync(_list.Id, It.IsAny<CancellationToken>())).ReturnsAsync([milkA, milkB, candles]);
 
@@ -68,9 +72,73 @@ public class PutAwayGroceryListServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_TickedItems_ClearsShopperInTheSameSaveAndNotifiesListUpdated()
+    {
+        var shopperId = Guid.NewGuid();
+        _list.SetShopper(shopperId);
+        var candles = Ticked(GroceryItem.Create(_list.Id, "Candles", null));
+        _itemRepository.Setup(r => r.GetCheckedAsync(_list.Id, It.IsAny<CancellationToken>())).ReturnsAsync([candles]);
+        Guid? shopperAtSave = shopperId;
+        _itemRepository
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Callback(() => shopperAtSave = _list.ShopperMemberId)
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.ExecuteAsync(new GroceryListKey(_householdId, _list.Id), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(shopperAtSave);
+        Assert.Null(_list.ShopperMemberId);
+        _groceryNotifier.Verify(n => n.GroceryListUpdatedAsync(It.Is<LifePuzzle.Contracts.GroceryLists.GroceryListResponse>(l => l.Id == _list.Id && l.ShopperMemberId == null)), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TickedItemsWithoutShopper_DoesNotNotifyListUpdated()
+    {
+        var candles = Ticked(GroceryItem.Create(_list.Id, "Candles", null));
+        _itemRepository.Setup(r => r.GetCheckedAsync(_list.Id, It.IsAny<CancellationToken>())).ReturnsAsync([candles]);
+
+        await _service.ExecuteAsync(new GroceryListKey(_householdId, _list.Id), CancellationToken.None);
+
+        _groceryNotifier.Verify(n => n.GroceryListUpdatedAsync(It.IsAny<LifePuzzle.Contracts.GroceryLists.GroceryListResponse>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NothingTickedWithShopper_ClearsShopperSavesAndNotifies()
+    {
+        _list.SetShopper(Guid.NewGuid());
+        _itemRepository.Setup(r => r.GetCheckedAsync(_list.Id, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var result = await _service.ExecuteAsync(new GroceryListKey(_householdId, _list.Id), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(_list.ShopperMemberId);
+        _listRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _groceryNotifier.Verify(n => n.GroceryListUpdatedAsync(It.Is<LifePuzzle.Contracts.GroceryLists.GroceryListResponse>(l => l.ShopperMemberId == null)), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ConflictWithShopper_LeavesShopperUnchangedAndDoesNotNotify()
+    {
+        var shopperId = Guid.NewGuid();
+        _list.SetShopper(shopperId);
+        var milk = Ticked(GroceryItem.Create(_list.Id, "Milk", null, pantryLink: new PantryLink(_milk.Id, 2m)));
+        _itemRepository.Setup(r => r.GetCheckedAsync(_list.Id, It.IsAny<CancellationToken>())).ReturnsAsync([milk]);
+        _itemRepository
+            .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PersistenceConflictException("conflict", new InvalidOperationException()));
+
+        var result = await _service.ExecuteAsync(new GroceryListKey(_householdId, _list.Id), CancellationToken.None);
+
+        Assert.Equal("GroceryList.PutAwayConflict", result.Error!.Code);
+        Assert.Equal(shopperId, _list.ShopperMemberId);
+        _groceryNotifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ConcurrentChange_ReturnsConflictAndDoesNotNotify()
     {
-        var milk = Ticked(GroceryItem.Create(_list.Id, "Milk", null, new PantryLink(_milk.Id, 2m)));
+        var milk = Ticked(GroceryItem.Create(_list.Id, "Milk", null, pantryLink: new PantryLink(_milk.Id, 2m)));
         _itemRepository.Setup(r => r.GetCheckedAsync(_list.Id, It.IsAny<CancellationToken>())).ReturnsAsync([milk]);
         _itemRepository
             .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
@@ -85,7 +153,7 @@ public class PutAwayGroceryListServiceTests
 
     private static GroceryItem Ticked(GroceryItem item)
     {
-        item.Update(item.Name, item.Quantity, isChecked: true, item.PantryItemId is { } id ? new PantryLink(id, item.PantryQuantity!.Value) : null);
+        item.Update(item.Name, item.Quantity, isChecked: true, item.Category, item.PantryItemId is { } id ? new PantryLink(id, item.PantryQuantity!.Value) : null);
         return item;
     }
 }

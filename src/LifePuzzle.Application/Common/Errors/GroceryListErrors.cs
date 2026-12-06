@@ -21,6 +21,9 @@ public static class GroceryListErrors
             "GroceryList.PutAwayConflict",
             "The list or a pantry item changed at the same time. Nothing was put away; reload and try again.");
 
+    public static Error InvalidShopper(Guid memberId) =>
+        Error.Validation("GroceryList.InvalidShopper", $"No member with id '{memberId}' belongs to this household.");
+
     public static Error Full() =>
         Error.Conflict("GroceryList.Full", $"A grocery list can hold at most {GroceryList.MaxItems} items.");
 }

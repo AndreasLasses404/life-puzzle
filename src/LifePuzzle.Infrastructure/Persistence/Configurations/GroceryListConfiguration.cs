@@ -1,5 +1,6 @@
 using LifePuzzle.Domain.GroceryLists;
 using LifePuzzle.Domain.Households;
+using LifePuzzle.Domain.Members;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -26,5 +27,11 @@ public sealed class GroceryListConfiguration : IEntityTypeConfiguration<GroceryL
             .WithMany()
             .HasForeignKey(l => l.HouseholdId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // The shopper may leave the household; the list stays and simply has nobody shopping.
+        builder.HasOne<Member>()
+            .WithMany()
+            .HasForeignKey(l => l.ShopperMemberId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

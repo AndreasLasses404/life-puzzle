@@ -21,6 +21,37 @@ public class GroceryListTests
     }
 
     [Fact]
+    public void Create_HasNoShopper()
+    {
+        Assert.Null(GroceryList.Create(Guid.NewGuid(), "Weekly").ShopperMemberId);
+    }
+
+    [Fact]
+    public void SetShopper_SetsAndClears()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        var memberId = Guid.NewGuid();
+
+        list.SetShopper(memberId);
+        Assert.Equal(memberId, list.ShopperMemberId);
+
+        list.SetShopper(null);
+        Assert.Null(list.ShopperMemberId);
+    }
+
+    [Fact]
+    public void Rename_LeavesShopperUnchanged()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        var memberId = Guid.NewGuid();
+        list.SetShopper(memberId);
+
+        list.Rename("Party");
+
+        Assert.Equal(memberId, list.ShopperMemberId);
+    }
+
+    [Fact]
     public void Rename_TrimsName()
     {
         var householdId = Guid.NewGuid();

@@ -59,7 +59,7 @@ public class GroceryItemTests
     public void Update_WithPantryLink_LinksAndWithoutUnlinks()
     {
         var pantryItemId = Guid.NewGuid();
-        var item = GroceryItem.Create(Guid.NewGuid(), "Milk", null, new PantryLink(pantryItemId, 2m));
+        var item = GroceryItem.Create(Guid.NewGuid(), "Milk", null, pantryLink: new PantryLink(pantryItemId, 2m));
 
         Assert.Equal((pantryItemId, 2m), (item.PantryItemId, item.PantryQuantity));
 
@@ -67,6 +67,28 @@ public class GroceryItemTests
 
         Assert.Null(item.PantryItemId);
         Assert.Null(item.PantryQuantity);
+    }
+
+    [Fact]
+    public void Create_WithCategory_SetsItAndWithoutLeavesNull()
+    {
+        var withCategory = GroceryItem.Create(Guid.NewGuid(), "Milk", null, GroceryCategory.Dairy);
+        var without = GroceryItem.Create(Guid.NewGuid(), "Candles", null);
+
+        Assert.Equal(GroceryCategory.Dairy, withCategory.Category);
+        Assert.Null(without.Category);
+    }
+
+    [Fact]
+    public void Update_ChangesCategoryAndWithoutClearsIt()
+    {
+        var item = GroceryItem.Create(Guid.NewGuid(), "Milk", null);
+
+        item.Update("Milk", null, isChecked: false, GroceryCategory.Dairy);
+        Assert.Equal(GroceryCategory.Dairy, item.Category);
+
+        item.Update("Milk", null, isChecked: false);
+        Assert.Null(item.Category);
     }
 
     [Theory]

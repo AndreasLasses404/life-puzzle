@@ -141,6 +141,39 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(parameters["to"].GetProperty("required").GetBoolean());
     }
 
+    [Fact]
+    public async Task SwaggerDocument_GroceryItemCategory_IsOptionalAndNullable()
+    {
+        var schema = await GetSchemaAsync("GroceryItemResponse");
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.DoesNotContain("category", required);
+        Assert.True(IsNullable(schema.GetProperty("properties").GetProperty("category")));
+    }
+
+    [Theory]
+    [InlineData("GroceryListResponse")]
+    [InlineData("GroceryListDetailResponse")]
+    public async Task SwaggerDocument_GroceryListShopperMemberId_IsOptionalAndNullable(string schemaName)
+    {
+        var schema = await GetSchemaAsync(schemaName);
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.DoesNotContain("shopperMemberId", required);
+        Assert.True(IsNullable(schema.GetProperty("properties").GetProperty("shopperMemberId")));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_GroceryListShopperPath_HasAPutOperation()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+        var paths = document.GetProperty("paths");
+
+        Assert.True(paths
+            .GetProperty("/api/households/{householdId}/grocery-lists/{groceryListId}/shopper")
+            .TryGetProperty("put", out _));
+    }
+
     private async Task<JsonElement> GetSchemaAsync(string name)
     {
         var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
