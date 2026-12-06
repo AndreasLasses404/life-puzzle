@@ -41,8 +41,10 @@ count alerts in one request and cannot group by place.
   equals fridge/freezer/cupboard (ignoring case) and sets all others to null. Put-aways and low-stock imports never
   create pantry items, so only pantry create/update take a place.
 - **Q5 — frozen-on.** `DateOnly? FrozenOn` on the entity, both request DTOs and the response. A non-null value with
-  a place other than Freezer (including none) is rejected by `PantryItem.Update` with a `DomainException` (which
-  the create/update endpoints already map to 400). Any date, including a future one, is fine for Freezer; null is
+  a place other than Freezer (including none) is rejected by `PantryItem.Update` with a `DomainException`. The API
+  has no global `DomainException` → 400 mapping (an unhandled one would be a 500), so both request DTOs also
+  implement `IValidatableObject` with the same rule and the endpoints return a 400 validation problem; the domain
+  check stays as the guard for every other write path. Any date, including a future one, is fine for Freezer; null is
   always fine. Never set or cleared automatically.
 - **Q6 — barcode.** No API work.
 
@@ -83,10 +85,11 @@ count alerts in one request and cannot group by place.
 - `PantryMapping.ToResponse(this PantryItem item, DateOnly today)`. `GetPantryItemByIdQuery`, `GetPantryItemsQuery`,
   `CreatePantryItemService`, `UpdatePantryItemService`, `AdjustPantryItemService` and `PutAwayGroceryListService`
   take `TimeProvider` and pass `DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime)`.
-- `GetPantryItemsRequest(HouseholdId, LowStock, ExpiringSoon, NeedsAttention, StoragePlace?, Paging)`;
-  the query builds a `PantryItemFilter(LowStock, ExpiringOnOrBefore (cutoff or null), NeedsAttention, StoragePlace)`
-  and passes it to `IPantryItemRepository.GetPagedAsync`.
-- `ExpiringOnOrBefore` is always set to the cutoff by the query (`today + ExpiringSoonDays`); the filter record
+- `GetPantryItemsRequest(HouseholdId, LowStock, ExpiringSoon, NeedsAttention, string? StoragePlace, Paging)`;
+  the query parses the place (unknown value → validation `Result`, 400) and builds a
+  `PantryItemFilter(LowStock, ExpiringSoon, NeedsAttention, StoragePlace?, ExpiryCutoff)` that it passes to
+  `IPantryItemRepository.GetPagedAsync`.
+- `ExpiryCutoff` is always `today + ExpiringSoonDays`, computed by the query from the clock; the filter record
   carries it as a parameter so the repository never touches the clock. `ExpiringSoon` and `NeedsAttention` use it.
 
 ### Infrastructure
@@ -103,7 +106,7 @@ count alerts in one request and cannot group by place.
 
 ### Api
 
-- `GET …/pantry-items` gains `expiringSoon`, `needsAttention` (bool) and `storagePlace` (enum, 400 when unknown).
+- `GET …/pantry-items` gains `expiringSoon`, `needsAttention` (bool) and `storagePlace` (bound as a string and parsed by the query, 400 when it is not exactly Fridge, Freezer or Cupboard).
 
 ### Docs
 

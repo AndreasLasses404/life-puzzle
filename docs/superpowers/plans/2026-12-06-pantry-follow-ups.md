@@ -50,7 +50,7 @@
 - Test: `src/LifePuzzle.UnitTests/Application/Services/{AdjustPantryItemServiceTests,PutAwayGroceryListServiceTests}.cs`
 
 **Interfaces:**
-- Produces: `PantryMapping.ToResponse(item, DateOnly today)`; `PantryItemFilter(bool LowStock, DateOnly ExpiringOnOrBefore, bool ExpiringSoon, bool NeedsAttention, StoragePlace? StoragePlace)`; `GetPagedAsync(householdId, PantryItemFilter, skip, take, ct)`.
+- Produces: `PantryMapping.ToResponse(item, DateOnly today)`; `PantryItemFilter(bool LowStock, bool ExpiringSoon, bool NeedsAttention, StoragePlace? StoragePlace, DateOnly ExpiryCutoff)`; `GetPagedAsync(householdId, PantryItemFilter, skip, take, ct)`.
 
 - [ ] Contracts: drop `Location`; add `StoragePlace` (`[AllowedValues("Fridge", "Freezer", "Cupboard", null)]` on requests, allowed values in the response XML doc), `FrozenOn`, `DaysUntilExpiry`, `IsExpiringSoon`.
 - [ ] Inject `TimeProvider` into the six response builders; parse `StoragePlace` string to enum in create/update.
@@ -71,7 +71,7 @@
 **Files:**
 - Modify: `src/LifePuzzle.Api/Endpoints/Pantry/PantryItemEndpoints.cs`
 
-- [ ] Add `expiringSoon`, `needsAttention`, `StoragePlace? storagePlace` query parameters; unknown place is 400. Check `OpenApiContractTests`.
+- [ ] Add `expiringSoon`, `needsAttention`, `string? storagePlace` query parameters (parsed in `GetPantryItemsQuery`; unknown place is 400). Request DTOs also implement `IValidatableObject` so `frozenOn` without Freezer is 400. Check `OpenApiContractTests`.
 
 ### Task 5: Integration tests, README, http file
 
