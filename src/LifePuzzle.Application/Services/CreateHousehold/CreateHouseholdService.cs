@@ -23,7 +23,7 @@ public sealed class CreateHouseholdService(
             return Result.Failure<HouseholdResponse>(HouseholdErrors.CreationNotAllowed());
         }
 
-        var household = Household.Create(request.Name);
+        var household = Household.Create(request.Name, request.Currency);
         householdRepository.Add(household);
         var owner = Member.CreateLinked(
             household.Id,

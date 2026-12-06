@@ -38,6 +38,39 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.False(IsNullable(household.GetProperty("properties").GetProperty("memberId")));
     }
 
+    [Fact]
+    public async Task SwaggerDocument_MemberKind_IsRequiredInTheResponseAndOptionalInTheRequests()
+    {
+        var response = await GetSchemaAsync("MemberResponse");
+        var required = response.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("kind", required);
+        Assert.False(IsNullable(response.GetProperty("properties").GetProperty("kind")));
+
+        foreach (var name in new[] { "CreateMemberRequest", "UpdateMemberRequest" })
+        {
+            var request = await GetSchemaAsync(name);
+            Assert.True(request.GetProperty("properties").TryGetProperty("kind", out _));
+            Assert.False(HasRequired(request, "kind"));
+        }
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_HouseholdCurrency_IsRequiredInTheResponseAndOptionalInTheRequests()
+    {
+        var response = await GetSchemaAsync("HouseholdResponse");
+        var required = response.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("currency", required);
+        Assert.False(IsNullable(response.GetProperty("properties").GetProperty("currency")));
+
+        foreach (var name in new[] { "CreateHouseholdRequest", "UpdateHouseholdRequest" })
+        {
+            var request = await GetSchemaAsync(name);
+            var currency = request.GetProperty("properties").GetProperty("currency");
+            Assert.False(HasRequired(request, "currency"));
+            Assert.Equal("^[A-Z]{3}$", currency.GetProperty("pattern").GetString());
+        }
+    }
+
     [Theory]
     [InlineData("MonthResponse")]
     [InlineData("MonthDetailResponse")]
@@ -146,6 +179,10 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
         return document.GetProperty("components").GetProperty("schemas").GetProperty(name);
     }
+
+    private static bool HasRequired(JsonElement schema, string name) =>
+        schema.TryGetProperty("required", out var required)
+        && required.EnumerateArray().Any(e => e.GetString() == name);
 
     private static bool IsNullable(JsonElement property) =>
         property.TryGetProperty("nullable", out var nullable) && nullable.GetBoolean();

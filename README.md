@@ -24,6 +24,8 @@ A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture)
 
 - **Households** are the isolation unit; everything lives under `/api/households/{householdId}` and only the household's members can reach it.
 - **Members** belong to a household. A member is linked to a Google account once that person signs in (via an invitation); a member can also stay unlinked (e.g. a child). Each household has exactly one **owner** — its creator.
+- A member has a **kind**, `Adult` (default) or `Child`, set by the owner when adding or editing the member. It is separate from the role: children have the same access as other members, and the owner must stay an `Adult` (`409` `Member.IsOwner` otherwise). Children are left out of a new month's default participants (`POST …/months` without `participantIds`); they can still be added explicitly, and `POST …/months/next` copies the previous month's participants whatever their kind. A person who joins through an invitation without a chosen member is an `Adult`; linking to an existing `Child` member keeps it a `Child`.
+- A household has a **currency**: a three-letter uppercase ISO 4217 code (`^[A-Z]{3}$`, format-checked only), `SEK` by default. It is a display code for the client: the API stores no symbol and never converts amounts, so changing it leaves every stored amount as it is.
 - **Months** (one per year/month per household) hold a food budget and their own list of participants, so later membership changes don't rewrite past months.
 - A month has a **status**: `New` (just created, nothing edited), `Open` (edited, in progress) or `Settled` (locked). Every new month starts `New`; the first successful edit of the month or its incomes/expenses makes it `Open`. Any member can settle a month or reopen it (`PUT …/status`). While a month is `Settled`, changing or deleting the month or its incomes/expenses returns `409` (`Month.Settled`) until it is reopened; reading it, including its settlement, works as usual. Months that existed before statuses were introduced are `Open`.
 - The next month is created by copying the household's latest month (`POST …/months/next`): food budget, participants, incomes and expenses are copied, and the copy remembers its source in `copiedFromMonthId`.
@@ -42,13 +44,13 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 
 | Method & path | Purpose |
 |---|---|
-| `GET/POST /api/households` | list / create household |
-| `GET/PUT/DELETE /api/households/{householdId}` | read / rename / delete (cascades everything) |
+| `GET/POST /api/households` | list / create household (`name`, optional `currency`, default `SEK`) |
+| `GET/PUT/DELETE /api/households/{householdId}` | read / update (`name`, optional `currency` — omitted keeps the current one) / delete (cascades everything). A `currency` that isn't three uppercase letters is `400` |
 | `GET /api/households` | only households the caller is a member of, with the caller's `role` and own `memberId` (every household response carries both) |
-| `GET/POST /api/households/{householdId}/members` | list / add member |
-| `GET/PUT/DELETE /api/households/{householdId}/members/{memberId}` | read / rename / remove (409 if the member is in a month, or is the owner) |
+| `GET/POST /api/households/{householdId}/members` | list / add member (`name`, optional `kind`: `Adult` (default) or `Child`, otherwise `400`); members carry `kind` |
+| `GET/PUT/DELETE /api/households/{householdId}/members/{memberId}` | read / update (`name`, optional `kind` — omitted keeps the current one; `Child` for the owner is `409` `Member.IsOwner`) / remove (409 if the member is in a month, or is the owner) |
 | `DELETE /api/households/{householdId}/members/{memberId}/user-link` | remove that person's access; the member and their history stay |
-| `GET/POST /api/households/{householdId}/months` | list (newest first) / create (`year`, `month`, `foodBudget`, optional `participantIds` — defaults to all members) |
+| `GET/POST /api/households/{householdId}/months` | list (newest first) / create (`year`, `month`, `foodBudget`, optional `participantIds` — defaults to the household's `Adult` members; children can be listed explicitly) |
 | `POST /api/households/{householdId}/months/next` | no body; create the calendar month after the latest month as a copy of it (food budget, participants, incomes, expenses): `201` with status `New` and `copiedFromMonthId`; `409` (`Month.NoPreviousMonth`) when the household has no months, `400` past 2100-12 |
 | `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}` | detail with `status`, `settledAtUtc`, `copiedFromMonthId`, incomes, expenses and settlement / replace `foodBudget` + `participantIds` / delete (`PUT` and `DELETE` return `409` `Month.Settled` while the month is Settled) |
 | `PUT /api/households/{householdId}/months/{monthId}/status` | `{ "status": "Settled" }` marks the month's transfers as done and locks it (`settledAtUtc` is set); `{ "status": "Open" }` reopens it. Any other status, including `New`, is `400` |
@@ -95,7 +97,7 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 - Not a member → `404` (the household "doesn't exist" for you). Member attempting an owner action → `403`.
 - Entry writes are checked in this order: `404` (month or entry missing), `403` `Entry.NotYourEntry` (on update both the entry's current member and the requested member must be allowed), `409` `Month.Settled`, then the participant validation (`400`). Reading entries is open to every member.
 - **Creating households** is limited to the emails in `Households:CreatorEmails` (e.g. `Households__CreatorEmails__0=you@gmail.com`); empty means nobody. Invited people don't need to be on the list.
-- **Invitations** are by email. After sign-in the frontend calls `GET /api/me/invitations` and `POST …/{invitationId}/acceptance` for each, so the invited person is simply in. Gmail addresses match regardless of dots, `+suffix` or `googlemail.com`.
+- **Invitations** are by email. After sign-in the frontend calls `GET /api/me/invitations` and `POST …/{invitationId}/acceptance` for each, so the invited person is simply in. Gmail addresses match regardless of dots, `+suffix` or `googlemail.com`. A shareable invite link is the frontend's deep link to an invitation id and only works for the invited email.
 
 ### Firebase setup
 

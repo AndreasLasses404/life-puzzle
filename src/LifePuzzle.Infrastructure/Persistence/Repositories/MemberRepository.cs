@@ -31,6 +31,14 @@ public sealed class MemberRepository(AppDbContext dbContext) : IMemberRepository
             .Select(m => m.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<Guid>> GetAdultIdsAsync(Guid householdId, CancellationToken cancellationToken) =>
+        await dbContext.Members.AsNoTracking()
+            .Where(m => m.HouseholdId == householdId && m.Kind == MemberKind.Adult)
+            .OrderBy(m => m.CreatedAtUtc)
+            .ThenBy(m => m.Id)
+            .Select(m => m.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken) =>
         await dbContext.Members.AsNoTracking()
             .Where(m => memberIds.Contains(m.Id))

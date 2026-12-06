@@ -16,7 +16,10 @@ public sealed class CreateMemberService(IHouseholdRepository householdRepository
             return Result.Failure<MemberResponse>(HouseholdErrors.NotFound(request.HouseholdId));
         }
 
-        var member = Member.Create(request.HouseholdId, request.Body.Name);
+        var member = Member.Create(
+            request.HouseholdId,
+            request.Body.Name,
+            kind: MemberKindParser.ParseOrDefault(request.Body.Kind, MemberKind.Adult));
         memberRepository.Add(member);
         await memberRepository.SaveChangesAsync(cancellationToken);
         return member.ToResponse();

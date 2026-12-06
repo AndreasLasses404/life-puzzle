@@ -114,6 +114,104 @@ public class HouseholdsEndpointsTests : IClassFixture<IntegrationTestWebAppFacto
     }
 
     [Fact]
+    public async Task CreateHousehold_WithoutCurrency_DefaultsToSek()
+    {
+        var created = await _client.CreateHouseholdAsync();
+
+        Assert.Equal("SEK", created.Currency);
+    }
+
+    [Fact]
+    public async Task CreateHousehold_WithCurrency_StoresItAndReturnsItEverywhere()
+    {
+        var response = await _client.PostAsJsonAsync("/api/households", new CreateHouseholdRequest { Name = "Home", Currency = "EUR" });
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<HouseholdResponse>())!;
+        Assert.Equal("EUR", created.Currency);
+        Assert.Equal("EUR", (await _client.GetFromJsonAsync<HouseholdResponse>($"/api/households/{created.Id}"))!.Currency);
+        var list = await _client.GetFromJsonAsync<PagedResponse<HouseholdResponse>>("/api/households?pageSize=100");
+        Assert.Equal("EUR", list!.Items.Single(h => h.Id == created.Id).Currency);
+    }
+
+    [Theory]
+    [InlineData("sek")]
+    [InlineData("SE")]
+    [InlineData("SEKK")]
+    [InlineData("S3K")]
+    [InlineData("")]
+    public async Task CreateHousehold_WithInvalidCurrency_ReturnsBadRequest(string currency)
+    {
+        var response = await _client.PostAsJsonAsync("/api/households", new CreateHouseholdRequest { Name = "Home", Currency = currency });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateHousehold_ChangesCurrency()
+    {
+        var created = await _client.CreateHouseholdAsync();
+        var url = $"/api/households/{created.Id}";
+
+        var response = await _client.PutAsJsonAsync(url, new UpdateHouseholdRequest { Name = created.Name, Currency = "NOK" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("NOK", (await response.Content.ReadFromJsonAsync<HouseholdResponse>())!.Currency);
+        Assert.Equal("NOK", (await _client.GetFromJsonAsync<HouseholdResponse>(url))!.Currency);
+    }
+
+    [Fact]
+    public async Task UpdateHousehold_WithoutCurrency_KeepsCurrent()
+    {
+        var created = await _client.CreateHouseholdAsync();
+        var url = $"/api/households/{created.Id}";
+        await _client.PutAsJsonAsync(url, new UpdateHouseholdRequest { Name = created.Name, Currency = "EUR" });
+
+        var response = await _client.PutAsJsonAsync(url, new UpdateHouseholdRequest { Name = "Renamed" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<HouseholdResponse>();
+        Assert.Equal("Renamed", body!.Name);
+        Assert.Equal("EUR", body.Currency);
+        Assert.Equal("EUR", (await _client.GetFromJsonAsync<HouseholdResponse>(url))!.Currency);
+    }
+
+    [Theory]
+    [InlineData("eur")]
+    [InlineData("EU")]
+    [InlineData("EURO")]
+    [InlineData("€")]
+    [InlineData("")]
+    public async Task UpdateHousehold_WithInvalidCurrency_ReturnsBadRequestAndChangesNothing(string currency)
+    {
+        var created = await _client.CreateHouseholdAsync("Original");
+        var url = $"/api/households/{created.Id}";
+
+        var response = await _client.PutAsJsonAsync(url, new UpdateHouseholdRequest { Name = "Changed", Currency = currency });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var after = await _client.GetFromJsonAsync<HouseholdResponse>(url);
+        Assert.Equal("Original", after!.Name);
+        Assert.Equal("SEK", after.Currency);
+    }
+
+    [Fact]
+    public async Task UpdateHousehold_ChangingCurrency_DoesNotChangeStoredAmounts()
+    {
+        var created = await _client.CreateHouseholdAsync();
+        var month = await _client.CreateMonthAsync(created.Id, 2026, 12, 8000m);
+        await _client.CreateEntryAsync(created.Id, month.Id, "incomes", created.MemberId, "Salary", 30000m);
+        var before = await _client.GetMonthDetailAsync(created.Id, month.Id);
+
+        await _client.PutAsJsonAsync($"/api/households/{created.Id}", new UpdateHouseholdRequest { Name = created.Name, Currency = "EUR" });
+
+        var after = await _client.GetMonthDetailAsync(created.Id, month.Id);
+        Assert.Equal(8000m, after.FoodBudget);
+        Assert.Equal(30000m, Assert.Single(after.Incomes).Amount);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(before.Settlement), System.Text.Json.JsonSerializer.Serialize(after.Settlement));
+    }
+
+    [Fact]
     public async Task ListHouseholds_ContainsCreatedHousehold()
     {
         var created = await _client.CreateHouseholdAsync();

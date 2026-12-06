@@ -21,10 +21,11 @@ public class CreateMonthServiceTests
         _service = new CreateMonthService(_householdRepository.Object, _memberRepository.Object, _monthRepository.Object);
         _householdRepository.Setup(r => r.ExistsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _memberRepository.Setup(r => r.GetIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([_a, _b]);
+        _memberRepository.Setup(r => r.GetAdultIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([_a, _b]);
     }
 
     [Fact]
-    public async Task ExecuteAsync_WithNullParticipants_UsesAllHouseholdMembers()
+    public async Task ExecuteAsync_WithNullParticipants_UsesAllHouseholdAdults()
     {
         Month? added = null;
         _monthRepository.Setup(r => r.Add(It.IsAny<Month>())).Callback<Month>(m => added = m);
@@ -41,9 +42,43 @@ public class CreateMonthServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_WithNullParticipants_LeavesChildrenOut()
+    {
+        // _b is a child: it is a household member, but not an adult.
+        _memberRepository.Setup(r => r.GetAdultIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([_a]);
+
+        var result = await _service.ExecuteAsync(Command(participantIds: null), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([_a], result.Value.ParticipantIds);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithExplicitParticipants_CanIncludeChildren()
+    {
+        _memberRepository.Setup(r => r.GetAdultIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([_a]);
+
+        var result = await _service.ExecuteAsync(Command(participantIds: [_a, _b]), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([_a, _b], result.Value.ParticipantIds);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenHouseholdHasOnlyChildrenAndNoParticipantsGiven_ReturnsInvalidParticipants()
+    {
+        _memberRepository.Setup(r => r.GetAdultIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+
+        var result = await _service.ExecuteAsync(Command(participantIds: null), CancellationToken.None);
+
+        Assert.Equal("Month.InvalidParticipants", result.Error!.Code);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WhenHouseholdHasNoMembers_ReturnsInvalidParticipants()
     {
         _memberRepository.Setup(r => r.GetIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _memberRepository.Setup(r => r.GetAdultIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([]);
 
         var result = await _service.ExecuteAsync(Command(participantIds: null), CancellationToken.None);
 

@@ -57,6 +57,21 @@ public class NextMonthEndpointTests : IClassFixture<IntegrationTestWebAppFactory
     }
 
     [Fact]
+    public async Task CreateNext_CopiesChildParticipantsOfTheSourceMonth()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var child = await _client.CreateMemberAsync(household.Id, "Child", "Child");
+        var source = await _client.CreateMonthAsync(household.Id, 2026, 11, 0m, [household.MemberId, child.Id]);
+
+        var response = await _client.CreateNextMonthAsync(household.Id);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var created = (await response.Content.ReadFromJsonAsync<MonthResponse>())!;
+        Assert.Equal(source.ParticipantIds.Order(), created.ParticipantIds.Order());
+        Assert.Contains(child.Id, created.ParticipantIds);
+    }
+
+    [Fact]
     public async Task CreateNext_DecemberRollsOverToJanuary()
     {
         var household = await _client.CreateHouseholdAsync();

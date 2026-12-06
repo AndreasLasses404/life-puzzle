@@ -60,6 +60,20 @@ public class CreateNextMonthServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_CopiesSourceParticipantsEvenWhenOneIsAChild()
+    {
+        // _b is a child: only _a is an adult, yet the copy keeps both participants of the source month.
+        _memberRepository.Setup(r => r.GetAdultIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([_a]);
+        LatestMonth(2026, 11);
+
+        var result = await _service.ExecuteAsync(new CreateNextMonthCommand(_householdId), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([_a, _b], result.Value.ParticipantIds);
+        _memberRepository.Verify(r => r.GetAdultIdsAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_DecemberRollsOverToJanuaryOfNextYear()
     {
         LatestMonth(2026, 12);

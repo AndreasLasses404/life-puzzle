@@ -90,6 +90,44 @@ public class AcceptInvitationServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_WithoutMemberId_JoinsAsAdult()
+    {
+        var invitation = SetupInvitation("wife@example.com", memberId: null);
+        Member? added = null;
+        _memberRepository.Setup(r => r.Add(It.IsAny<Member>())).Callback<Member>(m => added = m);
+
+        var result = await _service.ExecuteAsync(invitation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(MemberKind.Adult, added!.Kind);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_LinkingExistingChildMember_KeepsChild()
+    {
+        var child = Member.Create(_household.Id, "Kid", MemberRole.Member, MemberKind.Child);
+        _memberRepository.Setup(r => r.GetAsync(_household.Id, child.Id, It.IsAny<CancellationToken>())).ReturnsAsync(child);
+        var invitation = SetupInvitation("wife@example.com", child.Id);
+
+        var result = await _service.ExecuteAsync(invitation.Id, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("wife-uid", child.UserId);
+        Assert.Equal(MemberKind.Child, child.Kind);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_ReturnsHouseholdCurrency()
+    {
+        _household.ChangeCurrency("EUR");
+        var invitation = SetupInvitation("wife@example.com", memberId: null);
+
+        var result = await _service.ExecuteAsync(invitation.Id, CancellationToken.None);
+
+        Assert.Equal("EUR", result.Value.Currency);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_CallerAlreadyMember_RemovesInvitationOnly()
     {
         var existing = Member.CreateLinked(_household.Id, "Wife", MemberRole.Member, "wife-uid", "wife@example.com");

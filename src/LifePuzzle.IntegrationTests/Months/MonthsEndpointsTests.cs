@@ -32,6 +32,44 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
     }
 
     [Fact]
+    public async Task CreateMonth_WithoutParticipantIds_LeavesChildrenOut()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var adult = await _client.CreateMemberAsync(household.Id, "Adult");
+        var child = await _client.CreateMemberAsync(household.Id, "Child", "Child");
+
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 8000m);
+
+        Assert.Equal(new[] { household.MemberId, adult.Id }.Order(), month.ParticipantIds.Order());
+        Assert.DoesNotContain(child.Id, month.ParticipantIds);
+    }
+
+    [Fact]
+    public async Task CreateMonth_WithExplicitParticipantIds_CanIncludeChildren()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var child = await _client.CreateMemberAsync(household.Id, "Child", "Child");
+
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m, [household.MemberId, child.Id]);
+
+        Assert.Equal(new[] { household.MemberId, child.Id }.Order(), month.ParticipantIds.Order());
+    }
+
+    [Fact]
+    public async Task CreateMonth_ChildTurnedAdult_IsIncludedByDefault()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var kid = await _client.CreateMemberAsync(household.Id, "Kid", "Child");
+        await _client.PutAsJsonAsync(
+            $"/api/households/{household.Id}/members/{kid.Id}",
+            new UpdateMemberRequest { Name = "Kid", Kind = "Adult" });
+
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m);
+
+        Assert.Contains(kid.Id, month.ParticipantIds);
+    }
+
+    [Fact]
     public async Task CreateMonth_Duplicate_ReturnsConflict()
     {
         var household = await _client.CreateHouseholdAsync();

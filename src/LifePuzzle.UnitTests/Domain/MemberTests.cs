@@ -41,6 +41,77 @@ public class MemberTests
     }
 }
 
+public class MemberKindTests
+{
+    [Fact]
+    public void Create_DefaultsToAdult()
+    {
+        Assert.Equal(MemberKind.Adult, Member.Create(Guid.NewGuid(), "Anna").Kind);
+    }
+
+    [Fact]
+    public void CreateLinked_DefaultsToAdult()
+    {
+        var member = Member.CreateLinked(Guid.NewGuid(), "Anna", MemberRole.Member, "uid", "a@example.com");
+
+        Assert.Equal(MemberKind.Adult, member.Kind);
+    }
+
+    [Fact]
+    public void Create_WithChildKind_IsChild()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Kid", MemberRole.Member, MemberKind.Child);
+
+        Assert.Equal(MemberKind.Child, member.Kind);
+    }
+
+    [Fact]
+    public void SetKind_ChangesKindBothWays()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Kid");
+
+        member.SetKind(MemberKind.Child);
+        Assert.Equal(MemberKind.Child, member.Kind);
+
+        member.SetKind(MemberKind.Adult);
+        Assert.Equal(MemberKind.Adult, member.Kind);
+    }
+
+    [Fact]
+    public void SetKind_ChildOnOwner_ThrowsAndKeepsAdult()
+    {
+        var owner = Member.CreateLinked(Guid.NewGuid(), "Owner", MemberRole.Owner, "uid", "o@example.com");
+
+        Assert.Throws<DomainException>(() => owner.SetKind(MemberKind.Child));
+
+        Assert.Equal(MemberKind.Adult, owner.Kind);
+    }
+
+    [Fact]
+    public void SetKind_AdultOnOwner_Succeeds()
+    {
+        var owner = Member.CreateLinked(Guid.NewGuid(), "Owner", MemberRole.Owner, "uid", "o@example.com");
+
+        owner.SetKind(MemberKind.Adult);
+
+        Assert.Equal(MemberKind.Adult, owner.Kind);
+    }
+
+    [Fact]
+    public void Create_OwnerAsChild_Throws()
+    {
+        Assert.Throws<DomainException>(() => Member.Create(Guid.NewGuid(), "Owner", MemberRole.Owner, MemberKind.Child));
+    }
+
+    [Fact]
+    public void SetKind_WithUndefinedKind_Throws()
+    {
+        var member = Member.Create(Guid.NewGuid(), "Anna");
+
+        Assert.Throws<DomainException>(() => member.SetKind((MemberKind)99));
+    }
+}
+
 public class MemberAccountLinkTests
 {
     [Fact]
