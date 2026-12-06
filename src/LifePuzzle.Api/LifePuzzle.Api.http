@@ -12,6 +12,7 @@
 @groceryListId = 00000000-0000-0000-0000-000000000000
 @groceryItemId = 00000000-0000-0000-0000-000000000000
 @pantryItemId = 00000000-0000-0000-0000-000000000000
+@scheduleEventId = 00000000-0000-0000-0000-000000000000
 
 ### Households
 GET {{host}}/api/households?page=1&pageSize=20
@@ -287,6 +288,50 @@ Content-Type: application/json
 
 ###
 DELETE {{host}}/api/households/{{householdId}}/pantry-items/{{pantryItemId}}
+Authorization: Bearer {{token}}
+
+### Schedule events (any member; times are local wall-clock, no offset or Z)
+GET {{host}}/api/households/{{householdId}}/schedule-events?from=2026-12-01&to=2026-12-31
+Authorization: Bearer {{token}}
+
+### Only these members' events (plus household-wide ones); repeat memberId for several
+GET {{host}}/api/households/{{householdId}}/schedule-events?from=2026-12-01&to=2026-12-31&memberId={{memberId}}&page=1&pageSize=50
+Authorization: Bearer {{token}}
+
+### One-off event for one member
+POST {{host}}/api/households/{{householdId}}/schedule-events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Dentist", "memberId": "{{memberId}}", "start": "2026-12-08T14:30:00", "end": "2026-12-08T15:15:00", "isAllDay": false }
+
+### All-day event for the whole household (end is exclusive: 6 Dec = 00:00 to 00:00 next day)
+POST {{host}}/api/households/{{householdId}}/schedule-events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Family day", "memberId": null, "start": "2026-12-06T00:00:00", "end": "2026-12-07T00:00:00", "isAllDay": true }
+
+### Weekly on Monday and Wednesday (2026-12-07 is a Monday), until 31 Jan inclusive
+POST {{host}}/api/households/{{householdId}}/schedule-events
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Swimming", "memberId": "{{memberId}}", "start": "2026-12-07T17:00:00", "end": "2026-12-07T18:00:00", "isAllDay": false, "repeatDays": ["Monday", "Wednesday"], "repeatUntil": "2027-01-31" }
+
+###
+GET {{host}}/api/households/{{householdId}}/schedule-events/{{scheduleEventId}}
+Authorization: Bearer {{token}}
+
+### Replaces the whole event (or series)
+PUT {{host}}/api/households/{{householdId}}/schedule-events/{{scheduleEventId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "title": "Swimming", "memberId": null, "start": "2026-12-07T17:30:00", "end": "2026-12-07T18:30:00", "isAllDay": false, "repeatDays": ["Monday"], "repeatUntil": null }
+
+###
+DELETE {{host}}/api/households/{{householdId}}/schedule-events/{{scheduleEventId}}
 Authorization: Bearer {{token}}
 
 ### Health (no token needed)

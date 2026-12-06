@@ -9,6 +9,7 @@ using LifePuzzle.Domain.Invitations;
 using LifePuzzle.Domain.Members;
 using LifePuzzle.Domain.Months;
 using LifePuzzle.Domain.Pantry;
+using LifePuzzle.Domain.Schedule;
 
 namespace LifePuzzle.Infrastructure.Persistence;
 
@@ -37,6 +38,8 @@ public sealed class AppDbContext : DbContext
     public DbSet<GroceryItem> GroceryItems => Set<GroceryItem>();
 
     public DbSet<PantryItem> PantryItems => Set<PantryItem>();
+
+    public DbSet<ScheduleEvent> ScheduleEvents => Set<ScheduleEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
