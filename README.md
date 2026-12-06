@@ -25,11 +25,13 @@ A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture)
 - **Households** are the isolation unit; everything lives under `/api/households/{householdId}` and only the household's members can reach it.
 - **Members** belong to a household. A member is linked to a Google account once that person signs in (via an invitation); a member can also stay unlinked (e.g. a child). Each household has exactly one **owner** — its creator.
 - **Months** (one per year/month per household) hold a food budget and their own list of participants, so later membership changes don't rewrite past months.
-- **Incomes** and **expenses** are individual entries per participant within a month.
+- A month has a **status**: `New` (just created, nothing edited), `Open` (edited, in progress) or `Settled` (locked). Every new month starts `New`; the first successful edit of the month or its incomes/expenses makes it `Open`. Any member can settle a month or reopen it (`PUT …/status`). While a month is `Settled`, changing or deleting the month or its incomes/expenses returns `409` (`Month.Settled`) until it is reopened; reading it, including its settlement, works as usual. Months that existed before statuses were introduced are `Open`.
+- The next month is created by copying the household's latest month (`POST …/months/next`): food budget, participants, incomes and expenses are copied, and the copy remembers its source in `copiedFromMonthId`.
+- **Incomes** and **expenses** are individual entries per participant within a month. Members write only their own entries; the owner can also write the entries of members nobody is linked to (e.g. a child), but not those of other linked members (`403`, `Entry.NotYourEntry`).
 - **Grocery lists** belong to a household; any member can create lists and add, edit, tick off or remove items. Changes are pushed live to the other members (see [Realtime updates](#realtime-updates)).
 - **Pantry** items record what the household has at home: quantity (up to three decimals) with an optional unit, location, best-before date and low-stock threshold. An item is `isLowStock` once its quantity is at or below the threshold. Counting up or down goes through adjustments, which are safe when two members do it at once.
 - **Pantry ↔ grocery lists**: a grocery item can link to the pantry item it restocks (`pantryItemId`) with how much to add in the pantry item's unit (`pantryQuantity`, default 1). A low-stock import fills a list from the pantry; a put-away restocks the pantry from the ticked items and clears them, all in one transaction. Ticking alone never changes the pantry. `PUT` on a grocery item replaces the link too: send the link fields back to keep it. Deleting a pantry item unlinks its grocery items.
-- **Settlement** (computed on every read, never stored): each participant pays `foodBudget / participants` into the joint food account; `leftOver = incomes − expenses − foodShare`; transfers bring every participant to the average left-over amount (greedy, at most `n − 1` transfers, rounded to cents).
+- **Settlement** (computed on every read, never stored): each participant pays `foodBudget / participants` into the joint food account; `leftOver = incomes − expenses − foodShare`; transfers bring every participant to the average left-over amount (greedy, at most `n − 1` transfers, rounded to cents). Individual payments are not tracked: `Settled` means the month's transfers are done: all its payments (the food-account shares and the transfers between members) have been made, and the month is locked.
 
 ## Endpoints
 
@@ -44,12 +46,14 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 | `GET/PUT/DELETE /api/households/{householdId}/members/{memberId}` | read / rename / remove (409 if the member is in a month, or is the owner) |
 | `DELETE /api/households/{householdId}/members/{memberId}/user-link` | remove that person's access; the member and their history stay |
 | `GET/POST /api/households/{householdId}/months` | list (newest first) / create (`year`, `month`, `foodBudget`, optional `participantIds` — defaults to all members) |
-| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}` | detail with incomes, expenses and settlement / replace `foodBudget` + `participantIds` / delete |
+| `POST /api/households/{householdId}/months/next` | no body; create the calendar month after the latest month as a copy of it (food budget, participants, incomes, expenses): `201` with status `New` and `copiedFromMonthId`; `409` (`Month.NoPreviousMonth`) when the household has no months, `400` past 2100-12 |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}` | detail with `status`, `settledAtUtc`, `copiedFromMonthId`, incomes, expenses and settlement / replace `foodBudget` + `participantIds` / delete (`PUT` and `DELETE` return `409` `Month.Settled` while the month is Settled) |
+| `PUT /api/households/{householdId}/months/{monthId}/status` | `{ "status": "Settled" }` marks the month's transfers as done and locks it (`settledAtUtc` is set); `{ "status": "Open" }` reopens it. Any other status, including `New`, is `400` |
 | `GET /api/households/{householdId}/months/{monthId}/settlement` | settlement only |
-| `GET/POST /api/households/{householdId}/months/{monthId}/incomes` | list / add income |
-| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/incomes/{incomeId}` | read / replace / delete income |
-| `GET/POST /api/households/{householdId}/months/{monthId}/expenses` | list / add expense |
-| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense |
+| `GET/POST /api/households/{householdId}/months/{monthId}/incomes` | list / add income (own entries; the owner also for unlinked members; `409` `Month.Settled` while Settled) |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/incomes/{incomeId}` | read / replace / delete income (same rules) |
+| `GET/POST /api/households/{householdId}/months/{monthId}/expenses` | list / add expense (same rules) |
+| `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense (same rules) |
 | `GET/POST /api/households/{householdId}/grocery-lists` | list (newest first) / create (`name`) |
 | `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}` | detail with all items (oldest first, at most 500) / rename / delete (with its items) |
 | `GET/POST /api/households/{householdId}/grocery-lists/{groceryListId}/items` | list / add item (`name`, optional `quantity` such as "500 g") |
@@ -73,7 +77,8 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 | Action | Member | Owner |
 |---|---|---|
 | Read the household, members, months, entries, settlement | ✔ | ✔ |
-| Create/update/delete months, incomes, expenses | ✔ | ✔ |
+| Create/update/delete months, create the next month (`/months/next`), settle/reopen a month (`PUT …/status`) | ✔ | ✔ |
+| Create/update/delete incomes, expenses | your own entries only | your own entries, plus those of unlinked members |
 | Create/update/delete grocery lists and their items | ✔ | ✔ |
 | Create/update/adjust/delete pantry items | ✔ | ✔ |
 | Rename/delete the household | | ✔ |
@@ -81,6 +86,7 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 | List/create/revoke invitations | | ✔ |
 
 - Not a member → `404` (the household "doesn't exist" for you). Member attempting an owner action → `403`.
+- Entry writes are checked in this order: `404` (month or entry missing), `403` `Entry.NotYourEntry` (on update both the entry's current member and the requested member must be allowed), `409` `Month.Settled`, then the participant validation (`400`). Reading entries is open to every member.
 - **Creating households** is limited to the emails in `Households:CreatorEmails` (e.g. `Households__CreatorEmails__0=you@gmail.com`); empty means nobody. Invited people don't need to be on the list.
 - **Invitations** are by email. After sign-in the frontend calls `GET /api/me/invitations` and `POST …/{invitationId}/acceptance` for each, so the invited person is simply in. Gmail addresses match regardless of dots, `+suffix` or `googlemail.com`.
 

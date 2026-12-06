@@ -4,7 +4,7 @@ using LifePuzzle.Application.Repositories;
 
 namespace LifePuzzle.Application.Services.DeleteMonthEntry;
 
-public sealed class DeleteMonthEntryService(IMonthRepository monthRepository, IMonthEntryRepository entryRepository) : IDeleteMonthEntryService
+public sealed class DeleteMonthEntryService(IMonthRepository monthRepository, IMonthEntryRepository entryRepository, EntryWriteAccess writeAccess) : IDeleteMonthEntryService
 {
     public async Task<Result<Unit>> ExecuteAsync(MonthEntryKey request, CancellationToken cancellationToken)
     {
@@ -20,6 +20,17 @@ public sealed class DeleteMonthEntryService(IMonthRepository monthRepository, IM
             return Result.Failure<Unit>(EntryErrors.NotFound(request.Scope.Kind, request.EntryId));
         }
 
+        if (await writeAccess.CheckAsync(request.Scope.HouseholdId, entry.MemberId, cancellationToken) is { } forbidden)
+        {
+            return Result.Failure<Unit>(forbidden);
+        }
+
+        if (month.IsSettled)
+        {
+            return Result.Failure<Unit>(MonthErrors.Settled());
+        }
+
+        month.MarkEdited();
         entryRepository.Remove(entry);
         await entryRepository.SaveChangesAsync(cancellationToken);
         return Unit.Value;

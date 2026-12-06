@@ -28,7 +28,7 @@ public class UnlinkMemberTests : IClassFixture<IntegrationTestWebAppFactory>
         var (householdId, ownerMemberId) = await CreateHouseholdAsync();
         var wifeMemberId = await SeedLinkedMemberAsync(householdId, TestUser.Wife);
         var month = await _owner.CreateMonthAsync(householdId, 2026, 12, 0m, [ownerMemberId, wifeMemberId]);
-        await _owner.CreateEntryAsync(householdId, month.Id, "incomes", wifeMemberId, "Salary", 1000m);
+        await _wife.CreateEntryAsync(householdId, month.Id, "incomes", wifeMemberId, "Salary", 1000m);
         var monthUrl = $"/api/households/{householdId}/months/{month.Id}";
         Assert.Equal(HttpStatusCode.OK, (await _wife.GetAsync(monthUrl)).StatusCode);
 

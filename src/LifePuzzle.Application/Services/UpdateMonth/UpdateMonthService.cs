@@ -16,6 +16,11 @@ public sealed class UpdateMonthService(IMonthRepository monthRepository, IMember
             return Result.Failure<MonthResponse>(MonthErrors.NotFound(request.Key.MonthId));
         }
 
+        if (month.IsSettled)
+        {
+            return Result.Failure<MonthResponse>(MonthErrors.Settled());
+        }
+
         var participantIds = request.Body.ParticipantIds.Distinct().ToList();
         var memberIds = await memberRepository.GetIdsAsync(request.Key.HouseholdId, cancellationToken);
         if (ParticipantRules.Validate(participantIds, memberIds) is { } error)
@@ -31,6 +36,7 @@ public sealed class UpdateMonthService(IMonthRepository monthRepository, IMember
         }
 
         month.Update(request.Body.FoodBudget, participantIds);
+        month.MarkEdited();
         await monthRepository.SaveChangesAsync(cancellationToken);
         return month.ToResponse();
     }

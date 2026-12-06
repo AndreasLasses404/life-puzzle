@@ -123,6 +123,51 @@ internal static class ApiClientExtensions
         return await ReadCreatedAsync<PantryItemResponse>(response);
     }
 
+    public static Task<HttpResponseMessage> SetMonthStatusAsync(this HttpClient client, Guid householdId, Guid monthId, string status) =>
+        client.PutAsJsonAsync(
+            $"/api/households/{householdId}/months/{monthId}/status",
+            new SetMonthStatusRequest { Status = status });
+
+    public static async Task<MonthResponse> SettleMonthAsync(this HttpClient client, Guid householdId, Guid monthId) =>
+        await ReadOkAsync<MonthResponse>(await client.SetMonthStatusAsync(householdId, monthId, "Settled"));
+
+    public static async Task<MonthResponse> ReopenMonthAsync(this HttpClient client, Guid householdId, Guid monthId) =>
+        await ReadOkAsync<MonthResponse>(await client.SetMonthStatusAsync(householdId, monthId, "Open"));
+
+    public static Task<HttpResponseMessage> CreateNextMonthAsync(this HttpClient client, Guid householdId) =>
+        client.PostAsync($"/api/households/{householdId}/months/next", content: null);
+
+    public static async Task<MonthDetailResponse> GetMonthDetailAsync(this HttpClient client, Guid householdId, Guid monthId) =>
+        (await client.GetFromJsonAsync<MonthDetailResponse>($"/api/households/{householdId}/months/{monthId}"))!;
+
+    /// <summary>The <c>errorCode</c> extension of a Problem Details response, e.g. "Month.Settled".</summary>
+    public static async Task<string?> ReadErrorCodeAsync(this HttpResponseMessage response)
+    {
+        var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        return problem.TryGetProperty("errorCode", out var code) ? code.GetString() : null;
+    }
+
+    /// <summary>Invites a new signed-in user to the household and accepts as them; returns their client and member id.</summary>
+    public static async Task<(HttpClient Client, Guid MemberId)> JoinAsNewMemberAsync(
+        this IntegrationTestWebAppFactory factory,
+        HttpClient owner,
+        Guid householdId)
+    {
+        var user = new Auth.TestUser($"uid-{Guid.NewGuid():N}", $"member-{Guid.NewGuid():N}@example.com", "Joiner");
+        await owner.InviteAsync(householdId, user.Email);
+        var client = factory.CreateClientFor(user);
+        var joined = Assert.Single(await client.AcceptAllInvitationsAsync());
+        return (client, joined.MemberId);
+    }
+
+    internal static async Task<T> ReadOkAsync<T>(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<T>();
+        Assert.NotNull(body);
+        return body;
+    }
+
     internal static async Task<T> ReadCreatedAsync<T>(HttpResponseMessage response)
     {
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
