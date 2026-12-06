@@ -65,6 +65,31 @@ public class CreateHouseholdServiceTests
         _householdRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_WithoutCurrency_DefaultsToSek()
+    {
+        Household? added = null;
+        _householdRepository.Setup(r => r.Add(It.IsAny<Household>())).Callback<Household>(h => added = h);
+        var service = CreateService("owner@example.com");
+
+        var result = await service.ExecuteAsync(new CreateHouseholdRequest { Name = "Home" }, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("SEK", result.Value.Currency);
+        Assert.Equal("SEK", added!.Currency);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithCurrency_UsesIt()
+    {
+        var service = CreateService("owner@example.com");
+
+        var result = await service.ExecuteAsync(new CreateHouseholdRequest { Name = "Home", Currency = "EUR" }, CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("EUR", result.Value.Currency);
+    }
+
     private CreateHouseholdService CreateService(params string[] creatorEmails) =>
         new(
             _householdRepository.Object,

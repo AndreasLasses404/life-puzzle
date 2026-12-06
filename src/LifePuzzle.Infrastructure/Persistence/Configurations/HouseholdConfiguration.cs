@@ -16,6 +16,10 @@ public sealed class HouseholdConfiguration : IEntityTypeConfiguration<Household>
             .HasMaxLength(Household.MaxNameLength)
             .IsRequired();
 
+        builder.Property(h => h.Currency)
+            .HasMaxLength(Household.CurrencyLength)
+            .IsRequired();
+
         builder.Property(h => h.CreatedAtUtc)
             .IsRequired();
     }

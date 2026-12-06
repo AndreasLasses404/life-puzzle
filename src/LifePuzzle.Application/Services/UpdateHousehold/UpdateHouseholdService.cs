@@ -27,6 +27,11 @@ public sealed class UpdateHouseholdService(
         }
 
         household.Rename(request.Body.Name);
+        if (request.Body.Currency is { } currency)
+        {
+            household.ChangeCurrency(currency);
+        }
+
         await householdRepository.SaveChangesAsync(cancellationToken);
         return household.ToResponse(caller);
     }

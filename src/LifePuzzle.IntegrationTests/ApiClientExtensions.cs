@@ -22,11 +22,11 @@ internal static class ApiClientExtensions
         return await ReadCreatedAsync<HouseholdResponse>(response);
     }
 
-    public static async Task<MemberResponse> CreateMemberAsync(this HttpClient client, Guid householdId, string name)
+    public static async Task<MemberResponse> CreateMemberAsync(this HttpClient client, Guid householdId, string name, string? kind = null)
     {
         var response = await client.PostAsJsonAsync(
             $"/api/households/{householdId}/members",
-            new CreateMemberRequest { Name = name });
+            new CreateMemberRequest { Name = name, Kind = kind });
 
         return await ReadCreatedAsync<MemberResponse>(response);
     }

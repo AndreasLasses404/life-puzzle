@@ -72,6 +72,36 @@ public class InvitationsEndpointsTests : IClassFixture<IntegrationTestWebAppFact
     }
 
     [Fact]
+    public async Task Accept_WithoutMemberId_JoinsAsAdultAndReturnsCurrency()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var invitee = NewUser();
+        await _owner.InviteAsync(household.Id, invitee.Email);
+
+        var accepted = Assert.Single(await _factory.CreateClientFor(invitee).AcceptAllInvitationsAsync());
+
+        Assert.Equal("SEK", accepted.Currency);
+        var member = await _owner.GetFromJsonAsync<MemberResponse>($"/api/households/{household.Id}/members/{accepted.MemberId}");
+        Assert.Equal("Adult", member!.Kind);
+    }
+
+    [Fact]
+    public async Task Accept_LinkedToChildMember_StaysChild()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var child = await _owner.CreateMemberAsync(household.Id, "Teen", "Child");
+        var invitee = NewUser();
+        await _owner.InviteAsync(household.Id, invitee.Email, child.Id);
+
+        var accepted = Assert.Single(await _factory.CreateClientFor(invitee).AcceptAllInvitationsAsync());
+
+        Assert.Equal(child.Id, accepted.MemberId);
+        var member = await _owner.GetFromJsonAsync<MemberResponse>($"/api/households/{household.Id}/members/{child.Id}");
+        Assert.True(member!.IsLinked);
+        Assert.Equal("Child", member.Kind);
+    }
+
+    [Fact]
     public async Task Invite_WithGmailVariant_IsAccepted()
     {
         var household = await _owner.CreateHouseholdAsync();

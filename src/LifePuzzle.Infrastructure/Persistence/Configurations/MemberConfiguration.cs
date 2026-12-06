@@ -28,6 +28,13 @@ public sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
             .HasSentinel((MemberRole)0)
             .IsRequired();
 
+        builder.Property(m => m.Kind)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(MemberKind.Adult)
+            .HasSentinel((MemberKind)0)
+            .IsRequired();
+
         builder.Property(m => m.UserId)
             .HasMaxLength(Member.MaxUserIdLength);
 

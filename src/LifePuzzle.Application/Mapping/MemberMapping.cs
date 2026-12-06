@@ -11,6 +11,7 @@ public static class MemberMapping
             member.HouseholdId,
             member.Name,
             member.Role.ToString(),
+            member.Kind.ToString(),
             member.IsLinked,
             member.CreatedAtUtc,
             member.UpdatedAtUtc);

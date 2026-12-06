@@ -15,6 +15,9 @@ public interface IMemberRepository
 
     Task<IReadOnlyList<Guid>> GetIdsAsync(Guid householdId, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the household's adult members, in the same order as <see cref="GetIdsAsync"/>.</summary>
+    Task<IReadOnlyList<Guid>> GetAdultIdsAsync(Guid householdId, CancellationToken cancellationToken);
+
     Task<IReadOnlyDictionary<Guid, string>> GetNamesAsync(IReadOnlyCollection<Guid> memberIds, CancellationToken cancellationToken);
 
     /// <summary>The user's member and role in the household, or null when they are not a member of it.</summary>

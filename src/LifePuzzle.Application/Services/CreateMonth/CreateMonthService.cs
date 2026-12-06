@@ -23,7 +23,7 @@ public sealed class CreateMonthService(IHouseholdRepository householdRepository,
         }
 
         var memberIds = await memberRepository.GetIdsAsync(request.HouseholdId, cancellationToken);
-        var participantIds = body.ParticipantIds?.Distinct().ToList() ?? memberIds.ToList();
+        var participantIds = body.ParticipantIds?.Distinct().ToList() ?? (await memberRepository.GetAdultIdsAsync(request.HouseholdId, cancellationToken)).ToList();
         if (ParticipantRules.Validate(participantIds, memberIds) is { } error)
         {
             return Result.Failure<MonthResponse>(error);

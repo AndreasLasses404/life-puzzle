@@ -3,6 +3,7 @@ using LifePuzzle.Application.Common.Errors;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Contracts.Members;
+using LifePuzzle.Domain.Members;
 
 namespace LifePuzzle.Application.Services.UpdateMember;
 
@@ -16,7 +17,14 @@ public sealed class UpdateMemberService(IMemberRepository memberRepository) : IU
             return Result.Failure<MemberResponse>(MemberErrors.NotFound(request.Key.MemberId));
         }
 
+        var kind = MemberKindParser.ParseOrDefault(request.Body.Kind, member.Kind);
+        if (kind == MemberKind.Child && member.Role == MemberRole.Owner)
+        {
+            return Result.Failure<MemberResponse>(MemberErrors.IsOwner(member.Id));
+        }
+
         member.Rename(request.Body.Name);
+        member.SetKind(kind);
         await memberRepository.SaveChangesAsync(cancellationToken);
         return member.ToResponse();
     }

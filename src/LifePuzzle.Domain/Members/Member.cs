@@ -22,12 +22,16 @@ public sealed class Member : AuditableEntity
 
     public bool IsLinked => UserId is not null;
 
-    private Member(Guid id, Guid householdId, string name, MemberRole role)
+    /// <summary>Adult or child. Children are left out of a new month's default participants.</summary>
+    public MemberKind Kind { get; private set; }
+
+    private Member(Guid id, Guid householdId, string name, MemberRole role, MemberKind kind)
         : base(id)
     {
         HouseholdId = householdId;
         Name = name;
         Role = role;
+        Kind = kind;
     }
 
     // EF Core materialization.
@@ -36,25 +40,47 @@ public sealed class Member : AuditableEntity
         Name = string.Empty;
     }
 
-    public static Member Create(Guid householdId, string name, MemberRole role = MemberRole.Member)
+    public static Member Create(Guid householdId, string name, MemberRole role = MemberRole.Member, MemberKind kind = MemberKind.Adult)
     {
         if (!Enum.IsDefined(role))
         {
             throw new DomainException($"Unknown member role '{role}'.");
         }
 
-        return new Member(Guid.NewGuid(), householdId, Guard.RequiredText(name, MaxNameLength, "Member name"), role);
+        GuardKind(role, kind);
+
+        return new Member(Guid.NewGuid(), householdId, Guard.RequiredText(name, MaxNameLength, "Member name"), role, kind);
     }
 
-    public static Member CreateLinked(Guid householdId, string name, MemberRole role, string userId, string userEmail)
+    public static Member CreateLinked(Guid householdId, string name, MemberRole role, string userId, string userEmail, MemberKind kind = MemberKind.Adult)
     {
-        var member = Create(householdId, name, role);
+        var member = Create(householdId, name, role, kind);
         member.LinkUser(userId, userEmail);
         return member;
     }
 
     public void Rename(string name) =>
         Name = Guard.RequiredText(name, MaxNameLength, "Member name");
+
+    /// <summary>Changes whether the member is an adult or a child. The household owner must stay an adult.</summary>
+    public void SetKind(MemberKind kind)
+    {
+        GuardKind(Role, kind);
+        Kind = kind;
+    }
+
+    private static void GuardKind(MemberRole role, MemberKind kind)
+    {
+        if (!Enum.IsDefined(kind))
+        {
+            throw new DomainException($"Unknown member kind '{kind}'.");
+        }
+
+        if (kind == MemberKind.Child && role == MemberRole.Owner)
+        {
+            throw new DomainException("The household owner must be an adult.");
+        }
+    }
 
     public void LinkUser(string userId, string userEmail)
     {
