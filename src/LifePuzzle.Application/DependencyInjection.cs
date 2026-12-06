@@ -45,6 +45,7 @@ using LifePuzzle.Application.Services.DeleteMonthEntry;
 using LifePuzzle.Application.Services.DeletePantryItem;
 using LifePuzzle.Application.Services.ImportLowStockItems;
 using LifePuzzle.Application.Services.PutAwayGroceryList;
+using LifePuzzle.Application.Services.SetGroceryListShopper;
 using LifePuzzle.Application.Services.SetMonthStatus;
 using LifePuzzle.Application.Services.UnlinkMember;
 using LifePuzzle.Application.Services.UpdateGroceryItem;
@@ -106,6 +107,7 @@ public static class DependencyInjection
         services.AddScoped<IGetGroceryListByIdQuery, GetGroceryListByIdQuery>();
         services.AddScoped<ICreateGroceryListService, CreateGroceryListService>();
         services.AddScoped<IUpdateGroceryListService, UpdateGroceryListService>();
+        services.AddScoped<ISetGroceryListShopperService, SetGroceryListShopperService>();
         services.AddScoped<IDeleteGroceryListService, DeleteGroceryListService>();
 
         services.AddScoped<IGetGroceryItemsQuery, GetGroceryItemsQuery>();

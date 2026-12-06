@@ -12,6 +12,13 @@ public sealed class CreateGroceryItemRequest
     [MaxLength(50)]
     public string? Quantity { get; init; }
 
+    /// <summary>
+    /// The aisle: "Produce", "Bakery", "MeatAndFish", "Dairy", "Frozen", "DryGoods", "Snacks", "Drinks", "Household" or "Other";
+    /// null when not given.
+    /// </summary>
+    [AllowedValues("Produce", "Bakery", "MeatAndFish", "Dairy", "Frozen", "DryGoods", "Snacks", "Drinks", "Household", "Other", null)]
+    public string? Category { get; init; }
+
     /// <summary>Links the item to the pantry item it restocks when the list is put away. Omit to leave it unlinked.</summary>
     public Guid? PantryItemId { get; init; }
 

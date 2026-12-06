@@ -7,6 +7,7 @@ using LifePuzzle.Application.Services.CreateGroceryList;
 using LifePuzzle.Application.Services.DeleteGroceryList;
 using LifePuzzle.Application.Services.ImportLowStockItems;
 using LifePuzzle.Application.Services.PutAwayGroceryList;
+using LifePuzzle.Application.Services.SetGroceryListShopper;
 using LifePuzzle.Application.Services.UpdateGroceryList;
 using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.GroceryLists;
@@ -37,6 +38,14 @@ public sealed class GroceryListEndpoints : IEndpoint
 
         group.MapPut("/{groceryListId:guid}", UpdateGroceryListAsync)
             .WithName("UpdateGroceryList")
+            .Produces<GroceryListResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        // Any household member may record who is shopping, so this is its own small endpoint rather than part of the rename.
+        group.MapPut("/{groceryListId:guid}/shopper", SetGroceryListShopperAsync)
+            .WithName("SetGroceryListShopper")
+            .WithSummary("Record which household member is out shopping for the list; a null memberId clears it.")
             .Produces<GroceryListResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -104,6 +113,19 @@ public sealed class GroceryListEndpoints : IEndpoint
     {
         var result = await service.ExecuteAsync(
             new UpdateGroceryListCommand(new GroceryListKey(householdId, groceryListId), request),
+            cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> SetGroceryListShopperAsync(
+        Guid householdId,
+        Guid groceryListId,
+        SetGroceryListShopperRequest request,
+        ISetGroceryListShopperService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(
+            new SetGroceryListShopperCommand(new GroceryListKey(householdId, groceryListId), request),
             cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }

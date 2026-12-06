@@ -42,7 +42,7 @@ public sealed class ImportLowStockItemsService(
         }
 
         var added = missing
-            .Select(p => GroceryItem.Create(list.Id, p.Name, quantity: null, new PantryLink(p.Id, PantryLinkResolver.DefaultQuantity)))
+            .Select(p => GroceryItem.Create(list.Id, p.Name, quantity: null, category: null, pantryLink: new PantryLink(p.Id, PantryLinkResolver.DefaultQuantity)))
             .ToList();
         added.ForEach(itemRepository.Add);
         await itemRepository.SaveChangesAsync(cancellationToken);

@@ -6,6 +6,7 @@ public sealed record GroceryItemResponse(
     string Name,
     string? Quantity,
     bool IsChecked,
+    string? Category,
     Guid? PantryItemId,
     decimal? PantryQuantity,
     DateTimeOffset CreatedAtUtc,

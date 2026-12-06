@@ -24,6 +24,9 @@ public sealed class GroceryItem : AuditableEntity
     /// <summary>How much to add to the linked pantry item, in its unit; null when not linked.</summary>
     public decimal? PantryQuantity { get; private set; }
 
+    /// <summary>The aisle this item is found in; null when not categorised.</summary>
+    public GroceryCategory? Category { get; private set; }
+
     private GroceryItem(Guid id, Guid groceryListId)
         : base(id)
     {
@@ -37,18 +40,19 @@ public sealed class GroceryItem : AuditableEntity
         Name = string.Empty;
     }
 
-    public static GroceryItem Create(Guid groceryListId, string name, string? quantity, PantryLink? pantryLink = null)
+    public static GroceryItem Create(Guid groceryListId, string name, string? quantity, GroceryCategory? category = null, PantryLink? pantryLink = null)
     {
         var item = new GroceryItem(Guid.NewGuid(), groceryListId);
-        item.Update(name, quantity, isChecked: false, pantryLink);
+        item.Update(name, quantity, isChecked: false, category, pantryLink);
         return item;
     }
 
-    public void Update(string name, string? quantity, bool isChecked, PantryLink? pantryLink = null)
+    public void Update(string name, string? quantity, bool isChecked, GroceryCategory? category = null, PantryLink? pantryLink = null)
     {
         Name = Guard.RequiredText(name, MaxNameLength, "Name");
         Quantity = NormalizeQuantity(quantity);
         IsChecked = isChecked;
+        Category = category;
         PantryItemId = pantryLink?.PantryItemId;
         PantryQuantity = pantryLink?.Quantity;
     }

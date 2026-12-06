@@ -40,7 +40,7 @@ public sealed class UpdateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(link.Error!);
         }
 
-        item.Update(request.Body.Name, request.Body.Quantity, request.Body.IsChecked, link.Value);
+        item.Update(request.Body.Name, request.Body.Quantity, request.Body.IsChecked, GroceryListMapping.ParseCategory(request.Body.Category), link.Value);
         await itemRepository.SaveChangesAsync(cancellationToken);
 
         var response = item.ToResponse();

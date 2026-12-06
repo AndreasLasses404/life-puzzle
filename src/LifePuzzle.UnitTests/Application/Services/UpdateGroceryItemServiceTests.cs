@@ -40,6 +40,22 @@ public class UpdateGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_CategoryGivenThenOmitted_SetsThenClearsIt()
+    {
+        var withCategory = new UpdateGroceryItemCommand(
+            new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), _item.Id),
+            new UpdateGroceryItemRequest { Name = "Milk", Category = "Dairy" });
+
+        var first = await _service.ExecuteAsync(withCategory, CancellationToken.None);
+        Assert.Equal("Dairy", first.Value.Category);
+        Assert.Equal(GroceryCategory.Dairy, _item.Category);
+
+        var second = await _service.ExecuteAsync(Command(_item.Id), CancellationToken.None);
+        Assert.Null(second.Value.Category);
+        Assert.Null(_item.Category);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ItemMissing_ReturnsNotFoundAndDoesNotNotify()
     {
         var result = await _service.ExecuteAsync(Command(Guid.NewGuid()), CancellationToken.None);

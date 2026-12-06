@@ -31,9 +31,29 @@ public sealed class PutAwayGroceryListService(
             return Result.Failure<PutAwayResponse>(GroceryListErrors.NotFound(request.GroceryListId));
         }
 
+        // The shopper is home: whatever is ticked, a successful put-away ends the shopping trip.
+        var previousShopper = list.ShopperMemberId;
+        var hadShopper = previousShopper is not null;
+        list.SetShopper(null);
+
         var ticked = await itemRepository.GetCheckedAsync(list.Id, cancellationToken);
         if (ticked.Count == 0)
         {
+            if (hadShopper)
+            {
+                try
+                {
+                    await listRepository.SaveChangesAsync(cancellationToken);
+                }
+                catch (PersistenceConflictException)
+                {
+                    list.SetShopper(previousShopper);
+                    return Result.Failure<PutAwayResponse>(GroceryListErrors.PutAwayConflict());
+                }
+
+                await groceryNotifier.GroceryListUpdatedAsync(list.ToResponse());
+            }
+
             return new PutAwayResponse([], []);
         }
 
@@ -55,6 +75,7 @@ public sealed class PutAwayGroceryListService(
         }
         catch (PersistenceConflictException)
         {
+            list.SetShopper(previousShopper);
             return Result.Failure<PutAwayResponse>(GroceryListErrors.PutAwayConflict());
         }
 
@@ -69,6 +90,11 @@ public sealed class PutAwayGroceryListService(
         foreach (var removedId in removedIds)
         {
             await groceryNotifier.GroceryItemDeletedAsync(new GroceryItemDeletedEvent(list.HouseholdId, list.Id, removedId));
+        }
+
+        if (hadShopper)
+        {
+            await groceryNotifier.GroceryListUpdatedAsync(list.ToResponse());
         }
 
         return new PutAwayResponse(restocked, removedIds);

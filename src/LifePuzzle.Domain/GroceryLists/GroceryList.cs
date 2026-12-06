@@ -17,6 +17,9 @@ public sealed class GroceryList : AuditableEntity
 
     public string Name { get; private set; }
 
+    /// <summary>The household member currently out shopping for this list; null when nobody is.</summary>
+    public Guid? ShopperMemberId { get; private set; }
+
     private GroceryList(Guid id, Guid householdId)
         : base(id)
     {
@@ -40,5 +43,11 @@ public sealed class GroceryList : AuditableEntity
     public void Rename(string name)
     {
         Name = Guard.RequiredText(name, MaxNameLength, "Name");
+    }
+
+    /// <summary>Records who is out shopping for this list, or clears it with null.</summary>
+    public void SetShopper(Guid? memberId)
+    {
+        ShopperMemberId = memberId;
     }
 }

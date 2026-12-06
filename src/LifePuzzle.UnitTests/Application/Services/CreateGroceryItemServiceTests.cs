@@ -44,6 +44,25 @@ public class CreateGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_WithCategory_StoresAndReturnsIt()
+    {
+        var result = await _service.ExecuteAsync(
+            new CreateGroceryItemCommand(new GroceryListKey(_householdId, _list.Id), new CreateGroceryItemRequest { Name = "Milk", Category = "Dairy" }),
+            CancellationToken.None);
+
+        Assert.Equal("Dairy", result.Value.Category);
+        _itemRepository.Verify(r => r.Add(It.Is<GroceryItem>(i => i.Category == GroceryCategory.Dairy)), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutCategory_ReturnsNullCategory()
+    {
+        var result = await _service.ExecuteAsync(Command(_list.Id), CancellationToken.None);
+
+        Assert.Null(result.Value.Category);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ListMissing_ReturnsNotFoundAndDoesNotNotify()
     {
         var result = await _service.ExecuteAsync(Command(Guid.NewGuid()), CancellationToken.None);
