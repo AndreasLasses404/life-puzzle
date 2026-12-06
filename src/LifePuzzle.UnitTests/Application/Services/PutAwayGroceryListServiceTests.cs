@@ -33,6 +33,10 @@ public class PutAwayGroceryListServiceTests
         _list = GroceryList.Create(_householdId, "Weekly");
         _milk = PantryItem.Create(_householdId, "Milk", 1m, "l", null, null, null, 1m);
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
+        // Like the real repository, unknown or no ids yield an empty list (loose Moq would return null).
+        _pantryRepository
+            .Setup(r => r.GetManyAsync(_householdId, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
         _pantryRepository
             .Setup(r => r.GetManyAsync(_householdId, It.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(_milk.Id)), It.IsAny<CancellationToken>()))
             .ReturnsAsync([_milk]);
