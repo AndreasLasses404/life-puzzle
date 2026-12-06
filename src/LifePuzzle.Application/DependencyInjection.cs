@@ -19,6 +19,11 @@ using LifePuzzle.Application.Queries.GetMonths;
 using LifePuzzle.Application.Queries.GetMyInvitations;
 using LifePuzzle.Application.Queries.GetPantryItemById;
 using LifePuzzle.Application.Queries.GetPantryItems;
+using LifePuzzle.Application.Queries.GetScheduleEventById;
+using LifePuzzle.Application.Queries.GetScheduleEvents;
+using LifePuzzle.Application.Services.CreateScheduleEvent;
+using LifePuzzle.Application.Services.DeleteScheduleEvent;
+using LifePuzzle.Application.Services.UpdateScheduleEvent;
 using LifePuzzle.Application.Services.AcceptInvitation;
 using LifePuzzle.Application.Services.AdjustPantryItem;
 using LifePuzzle.Application.Services.CreateGroceryItem;
@@ -120,6 +125,12 @@ public static class DependencyInjection
         services.AddScoped<IUpdatePantryItemService, UpdatePantryItemService>();
         services.AddScoped<IAdjustPantryItemService, AdjustPantryItemService>();
         services.AddScoped<IDeletePantryItemService, DeletePantryItemService>();
+
+        services.AddScoped<IGetScheduleEventsQuery, GetScheduleEventsQuery>();
+        services.AddScoped<IGetScheduleEventByIdQuery, GetScheduleEventByIdQuery>();
+        services.AddScoped<ICreateScheduleEventService, CreateScheduleEventService>();
+        services.AddScoped<IUpdateScheduleEventService, UpdateScheduleEventService>();
+        services.AddScoped<IDeleteScheduleEventService, DeleteScheduleEventService>();
 
         return services;
     }
