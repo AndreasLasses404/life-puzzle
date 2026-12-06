@@ -99,7 +99,8 @@ occurrence in a date range, filtered by member. Nothing like this exists yet.
 
 - `CreateScheduleEventService` (`POST`, `201` + `Location` → `GetScheduleEventById`), `UpdateScheduleEventService`
   (`PUT`, `200`), `DeleteScheduleEventService` (`204`), `GetScheduleEventByIdQuery`, `GetScheduleEventsQuery`.
-  Errors: `ScheduleEvent.NotFound` (`404`), `ScheduleEvent.Invalid` (`400`).
+  Errors: `ScheduleEvent.NotFound` (`404`), and `400`s `ScheduleEvent.Invalid` (body rules), `ScheduleEvent.InvalidMember`
+  (`memberId` not in the household) and `ScheduleEvent.InvalidRange` (`from`/`to`).
 - `ScheduleEventRules.Validate` checks (all `400`): non-`Unspecified` kind; years 2000–2100; `end ≤ start`; all-day
   not at midnight; unknown or duplicate weekday names; with repeats: more than 24 h or start weekday missing;
   `repeatUntil` without repeats, before `start`'s date or out of years. The services additionally require `memberId`
