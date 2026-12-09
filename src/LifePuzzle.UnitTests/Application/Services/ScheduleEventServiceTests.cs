@@ -38,7 +38,7 @@ public class ScheduleEventServiceTests
             .ReturnsAsync(new[] { _callerMemberId, _otherMemberId });
 
         _create = new CreateScheduleEventService(_events.Object, _members.Object, currentUser.Object);
-        _update = new UpdateScheduleEventService(_events.Object, _members.Object);
+        _update = new UpdateScheduleEventService(_events.Object, _members.Object, currentUser.Object);
         _delete = new DeleteScheduleEventService(_events.Object);
     }
 

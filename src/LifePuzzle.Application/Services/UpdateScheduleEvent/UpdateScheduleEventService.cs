@@ -7,7 +7,7 @@ using LifePuzzle.Contracts.Schedule;
 
 namespace LifePuzzle.Application.Services.UpdateScheduleEvent;
 
-public sealed class UpdateScheduleEventService(IScheduleEventRepository eventRepository, IMemberRepository memberRepository)
+public sealed class UpdateScheduleEventService(IScheduleEventRepository eventRepository, IMemberRepository memberRepository, ICurrentUser currentUser)
     : IUpdateScheduleEventService
 {
     public async Task<Result<ScheduleEventResponse>> ExecuteAsync(UpdateScheduleEventCommand request, CancellationToken cancellationToken)
@@ -20,7 +20,7 @@ public sealed class UpdateScheduleEventService(IScheduleEventRepository eventRep
         }
 
         var body = request.Body;
-        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil);
+        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil, Guid.Parse(currentUser.UserId), body.MemberId ?? null);
         if (days.IsFailure)
         {
             return Result.Failure<ScheduleEventResponse>(days.Error!);
