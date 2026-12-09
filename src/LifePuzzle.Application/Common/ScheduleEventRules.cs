@@ -15,8 +15,15 @@ public static class ScheduleEventRules
         DateTime end,
         bool isAllDay,
         IReadOnlyCollection<string>? repeatDays,
-        DateOnly? repeatUntil)
+        DateOnly? repeatUntil,
+        Guid callerId,
+        Guid? requestId)
     {
+        if(requestId is not null && requestId != callerId)
+        {
+            return Fail("A member cannot create a schedule event for other members.");
+        }
+        
         if (start.Kind != DateTimeKind.Unspecified || end.Kind != DateTimeKind.Unspecified)
         {
             return Fail("Start and end must be local date-times without an offset or 'Z', e.g. 2026-12-06T08:00:00.");

@@ -15,7 +15,7 @@ public sealed class CreateScheduleEventService(
     public async Task<Result<ScheduleEventResponse>> ExecuteAsync(CreateScheduleEventCommand request, CancellationToken cancellationToken)
     {
         var body = request.Body;
-        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil);
+        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil, Guid.Parse(currentUser.UserId), body.MemberId ?? null);
         if (days.IsFailure)
         {
             return Result.Failure<ScheduleEventResponse>(days.Error!);
