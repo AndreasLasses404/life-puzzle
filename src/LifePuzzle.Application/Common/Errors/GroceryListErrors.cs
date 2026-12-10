@@ -24,6 +24,9 @@ public static class GroceryListErrors
     public static Error InvalidShopper(Guid memberId) =>
         Error.Validation("GroceryList.InvalidShopper", $"No member with id '{memberId}' belongs to this household.");
 
+    public static Error CopySourceNotFound(Guid groceryListId) =>
+        Error.Validation("GroceryList.CopySourceNotFound", $"The household has no grocery list with id '{groceryListId}' to copy from.");
+
     public static Error Full() =>
         Error.Conflict("GroceryList.Full", $"A grocery list can hold at most {GroceryList.MaxItems} items.");
 }
