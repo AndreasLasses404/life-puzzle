@@ -61,6 +61,8 @@ All collection `GET`s are paginated (`page`, `pageSize`). Errors are RFC 9457 Pr
 | `GET/PUT/DELETE /api/households/{householdId}/months/{monthId}/expenses/{expenseId}` | read / replace / delete expense (same rules) |
 | `GET/POST /api/households/{householdId}/grocery-lists` | list (newest first; each with `shopperMemberId`) / create (`name`) |
 | `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}` | detail with all items (by `position`, then oldest first, at most 500) and `shopperMemberId` / rename (`name` only; leaves the shopper unchanged) / delete (with its items) |
+| `GET/POST /api/households/{householdId}/grocery-lists` | list (newest first; each with `shopperMemberId`) / create (`name`, optional `copyFromListId`: a list of the same household to copy; every item is copied with its name, category, quantity and pantry link (`pantryItemId`, `pantryQuantity`), unticked and in the same order, while the shopper is not copied and the source is unchanged; 400 `GroceryList.CopySourceNotFound` if the source does not exist or belongs to another household, and nothing is created) |
+| `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}` | detail with all items (oldest first, at most 500) and `shopperMemberId` / rename (`name` only; leaves the shopper unchanged) / delete (with its items) |
 | `PUT /api/households/{householdId}/grocery-lists/{groceryListId}/shopper` | set who is shopping: `{ "memberId": <guid or null> }`, null clears it; any member may call it; returns the updated list. 400 if `memberId` is not a member of this household |
 | `GET/POST /api/households/{householdId}/grocery-lists/{groceryListId}/items` | list / add item (`name`, optional `quantity` such as "500 g", optional `category`; an unknown category is 400) |
 | `GET/PUT/DELETE /api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}` | read / replace (`name`, `quantity`, `isChecked`, `category`, `pantryItemId`, `pantryQuantity`; an omitted `category` clears it; every item response carries its `position`) / delete item |
@@ -123,7 +125,7 @@ Grocery list and pantry changes are pushed over SignalR, so everyone looking at 
 |---|---|
 | `GroceryListCreated`, `GroceryListUpdated` | `GroceryListResponse` (`GroceryListUpdated` is also sent when the shopper is set or cleared, including by a put-away that clears it; deleting a member clears their shopper in the database without an event, so clients refetch) |
 | `GroceryListDeleted` | `{ householdId, groceryListId }` |
-| `GroceryItemCreated`, `GroceryItemUpdated` | `GroceryItemResponse` |
+| `GroceryItemCreated`, `GroceryItemUpdated` | `GroceryItemResponse` (creating a list as a copy sends `GroceryListCreated` once, then `GroceryItemCreated` for each copied item in list order) |
 | `GroceryItemDeleted` | `{ householdId, groceryListId, groceryItemId }` |
 | `GroceryItemsReordered` | `{ householdId, groceryListId, items }`, the same body the move endpoint returns: the full `GroceryItemResponse` of every item in the target and source categories in the new order; upsert each by `id` |
 | `PantryItemCreated`, `PantryItemUpdated` (also after an adjustment) | `PantryItemResponse` |

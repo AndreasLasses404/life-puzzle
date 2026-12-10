@@ -66,6 +66,17 @@ public sealed class GroceryItem : AuditableEntity
     private static int RequirePosition(int position) =>
         position >= 0 ? position : throw new DomainException("Position cannot be negative.");
 
+    /// <summary>
+    /// Like <see cref="Create"/>, but with a caller-chosen id. Used when a batch of items must read back in a
+    /// known order: items saved together share one creation time, so the id is the tie-breaker.
+    /// </summary>
+    public static GroceryItem CreateWithId(Guid id, Guid groceryListId, string name, string? quantity, GroceryCategory? category = null, PantryLink? pantryLink = null)
+    {
+        var item = new GroceryItem(id, groceryListId);
+        item.Update(name, quantity, isChecked: false, category, pantryLink);
+        return item;
+    }
+
     public void Update(string name, string? quantity, bool isChecked, GroceryCategory? category = null, PantryLink? pantryLink = null)
     {
         Name = Guard.RequiredText(name, MaxNameLength, "Name");
