@@ -40,7 +40,9 @@ public sealed class CreateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(link.Error!);
         }
 
-        var item = GroceryItem.Create(list.Id, request.Body.Name, request.Body.Quantity, GroceryListMapping.ParseCategory(request.Body.Category), link.Value);
+        var category = GroceryListMapping.ParseCategory(request.Body.Category);
+        var position = await itemRepository.GetNextPositionAsync(list.Id, category, cancellationToken);
+        var item = GroceryItem.Create(list.Id, request.Body.Name, request.Body.Quantity, category, link.Value, position);
         itemRepository.Add(item);
         await itemRepository.SaveChangesAsync(cancellationToken);
 

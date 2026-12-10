@@ -5,6 +5,7 @@ using LifePuzzle.Application.Queries.GetGroceryItemById;
 using LifePuzzle.Application.Queries.GetGroceryItems;
 using LifePuzzle.Application.Services.CreateGroceryItem;
 using LifePuzzle.Application.Services.DeleteGroceryItem;
+using LifePuzzle.Application.Services.MoveGroceryItem;
 using LifePuzzle.Application.Services.UpdateGroceryItem;
 using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.GroceryLists;
@@ -39,6 +40,13 @@ public sealed class GroceryItemEndpoints : IEndpoint
         group.MapPut("/{groceryItemId:guid}", UpdateGroceryItemAsync)
             .WithName("UpdateGroceryItem")
             .Produces<GroceryItemResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{groceryItemId:guid}/position", MoveGroceryItemAsync)
+            .WithName("MoveGroceryItem")
+            .WithSummary("Moves an item to a category and position")
+            .Produces<GroceryItemsReorderedEvent>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -101,6 +109,20 @@ public sealed class GroceryItemEndpoints : IEndpoint
     {
         var result = await service.ExecuteAsync(
             new UpdateGroceryItemCommand(ItemKey(householdId, groceryListId, groceryItemId), request),
+            cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> MoveGroceryItemAsync(
+        Guid householdId,
+        Guid groceryListId,
+        Guid groceryItemId,
+        MoveGroceryItemRequest request,
+        IMoveGroceryItemService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(
+            new MoveGroceryItemCommand(ItemKey(householdId, groceryListId, groceryItemId), request),
             cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }

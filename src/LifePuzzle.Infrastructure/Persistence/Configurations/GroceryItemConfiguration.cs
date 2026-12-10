@@ -30,7 +30,12 @@ public sealed class GroceryItemConfiguration : IEntityTypeConfiguration<GroceryI
         builder.Property(i => i.CreatedAtUtc)
             .IsRequired();
 
+        builder.Property(i => i.Position)
+            .IsRequired();
+
         builder.HasIndex(i => new { i.GroceryListId, i.CreatedAtUtc });
+
+        builder.HasIndex(i => new { i.GroceryListId, i.Category, i.Position });
 
         builder.HasOne<GroceryList>()
             .WithMany()

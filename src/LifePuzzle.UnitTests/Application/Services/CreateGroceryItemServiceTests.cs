@@ -55,6 +55,29 @@ public class CreateGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_GroupHasItems_AppendsAtTheNextPositionOfTheTargetGroup()
+    {
+        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, GroceryCategory.Dairy, It.IsAny<CancellationToken>())).ReturnsAsync(3);
+
+        var result = await _service.ExecuteAsync(
+            new CreateGroceryItemCommand(new GroceryListKey(_householdId, _list.Id), new CreateGroceryItemRequest { Name = "Milk", Category = "Dairy" }),
+            CancellationToken.None);
+
+        Assert.Equal(3, result.Value.Position);
+        _itemRepository.Verify(r => r.Add(It.Is<GroceryItem>(i => i.Position == 3)), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UncategorisedItem_UsesTheNullCategoryGroup()
+    {
+        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, null, It.IsAny<CancellationToken>())).ReturnsAsync(5);
+
+        var result = await _service.ExecuteAsync(Command(_list.Id), CancellationToken.None);
+
+        Assert.Equal(5, result.Value.Position);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_WithoutCategory_ReturnsNullCategory()
     {
         var result = await _service.ExecuteAsync(Command(_list.Id), CancellationToken.None);

@@ -23,4 +23,6 @@ public interface IGroceryListNotifier
     Task GroceryItemUpdatedAsync(Guid householdId, GroceryItemResponse item);
 
     Task GroceryItemDeletedAsync(GroceryItemDeletedEvent deleted);
+
+    Task GroceryItemsReorderedAsync(GroceryItemsReorderedEvent reordered);
 }

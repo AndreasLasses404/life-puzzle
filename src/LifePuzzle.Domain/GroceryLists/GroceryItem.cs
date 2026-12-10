@@ -27,6 +27,12 @@ public sealed class GroceryItem : AuditableEntity
     /// <summary>The aisle this item is found in; null when not categorised.</summary>
     public GroceryCategory? Category { get; private set; }
 
+    /// <summary>
+    /// Zero-based place among the items of the same list and <see cref="Category"/> (null is its own group).
+    /// Gaps are allowed; only <see cref="GroceryItemOrdering.Move"/> renumbers a group.
+    /// </summary>
+    public int Position { get; private set; }
+
     private GroceryItem(Guid id, Guid groceryListId)
         : base(id)
     {
@@ -40,12 +46,25 @@ public sealed class GroceryItem : AuditableEntity
         Name = string.Empty;
     }
 
-    public static GroceryItem Create(Guid groceryListId, string name, string? quantity, GroceryCategory? category = null, PantryLink? pantryLink = null)
+    public static GroceryItem Create(Guid groceryListId, string name, string? quantity, GroceryCategory? category = null, PantryLink? pantryLink = null, int position = 0)
     {
         var item = new GroceryItem(Guid.NewGuid(), groceryListId);
         item.Update(name, quantity, isChecked: false, category, pantryLink);
+        item.Position = RequirePosition(position);
         return item;
     }
+
+    /// <summary>Puts the item in <paramref name="category"/> at <paramref name="position"/>, without touching the other items.</summary>
+    public void MoveTo(GroceryCategory? category, int position)
+    {
+        Category = category;
+        Position = RequirePosition(position);
+    }
+
+    internal void SetPosition(int position) => Position = position;
+
+    private static int RequirePosition(int position) =>
+        position >= 0 ? position : throw new DomainException("Position cannot be negative.");
 
     public void Update(string name, string? quantity, bool isChecked, GroceryCategory? category = null, PantryLink? pantryLink = null)
     {

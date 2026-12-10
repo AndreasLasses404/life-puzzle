@@ -22,6 +22,23 @@ public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItem
     public async Task<IReadOnlyList<GroceryItem>> GetByListAsync(Guid groceryListId, CancellationToken cancellationToken) =>
         await OrderedItems(groceryListId).ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<GroceryItem>> GetGroupAsync(Guid groceryListId, GroceryCategory? category, CancellationToken cancellationToken) =>
+        await dbContext.GroceryItems
+            .Where(i => i.GroceryListId == groceryListId && i.Category == category)
+            .OrderBy(i => i.Position)
+            .ThenBy(i => i.CreatedAtUtc)
+            .ThenBy(i => i.Id)
+            .ToListAsync(cancellationToken);
+
+    public async Task<int> GetNextPositionAsync(Guid groceryListId, GroceryCategory? category, CancellationToken cancellationToken)
+    {
+        var highest = await dbContext.GroceryItems.AsNoTracking()
+            .Where(i => i.GroceryListId == groceryListId && i.Category == category)
+            .MaxAsync(i => (int?)i.Position, cancellationToken);
+
+        return highest is null ? 0 : highest.Value + 1;
+    }
+
     public Task<int> CountAsync(Guid groceryListId, CancellationToken cancellationToken) =>
         dbContext.GroceryItems.CountAsync(i => i.GroceryListId == groceryListId, cancellationToken);
 
@@ -52,6 +69,7 @@ public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItem
     private IOrderedQueryable<GroceryItem> OrderedItems(Guid groceryListId) =>
         dbContext.GroceryItems.AsNoTracking()
             .Where(i => i.GroceryListId == groceryListId)
-            .OrderBy(i => i.CreatedAtUtc)
+            .OrderBy(i => i.Position)
+            .ThenBy(i => i.CreatedAtUtc)
             .ThenBy(i => i.Id);
 }

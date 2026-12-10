@@ -56,6 +56,37 @@ public class UpdateGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_CategoryChanged_MovesToTheEndOfTheNewCategory()
+    {
+        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, GroceryCategory.Dairy, It.IsAny<CancellationToken>())).ReturnsAsync(4);
+
+        var result = await _service.ExecuteAsync(
+            new UpdateGroceryItemCommand(
+                new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), _item.Id),
+                new UpdateGroceryItemRequest { Name = "Milk", Category = "Dairy" }),
+            CancellationToken.None);
+
+        Assert.Equal(4, result.Value.Position);
+        Assert.Equal(4, _item.Position);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CategoryUnchanged_KeepsThePosition()
+    {
+        _item.MoveTo(GroceryCategory.Dairy, 2);
+        _itemRepository.Setup(r => r.GetNextPositionAsync(It.IsAny<Guid>(), It.IsAny<GroceryCategory?>(), It.IsAny<CancellationToken>())).ReturnsAsync(9);
+
+        var result = await _service.ExecuteAsync(
+            new UpdateGroceryItemCommand(
+                new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), _item.Id),
+                new UpdateGroceryItemRequest { Name = "Oat milk", Category = "Dairy" }),
+            CancellationToken.None);
+
+        Assert.Equal(2, result.Value.Position);
+        _itemRepository.Verify(r => r.GetNextPositionAsync(It.IsAny<Guid>(), It.IsAny<GroceryCategory?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ItemMissing_ReturnsNotFoundAndDoesNotNotify()
     {
         var result = await _service.ExecuteAsync(Command(Guid.NewGuid()), CancellationToken.None);
