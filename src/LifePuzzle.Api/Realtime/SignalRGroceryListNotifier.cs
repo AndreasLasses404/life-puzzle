@@ -22,4 +22,13 @@ public sealed class SignalRGroceryListNotifier(HouseholdBroadcaster broadcaster)
 
     public Task GroceryItemDeletedAsync(GroceryItemDeletedEvent deleted) =>
         broadcaster.SendAsync(deleted.HouseholdId, nameof(IHouseholdClient.GroceryItemDeleted), client => client.GroceryItemDeleted(deleted));
+
+    public Task GroceryCategoryCreatedAsync(Guid householdId, GroceryCategoryResponse category) =>
+        broadcaster.SendAsync(householdId, nameof(IHouseholdClient.GroceryCategoryCreated), client => client.GroceryCategoryCreated(category));
+
+    public Task GroceryCategoryDeletedAsync(GroceryCategoryDeletedEvent deleted) =>
+        broadcaster.SendAsync(deleted.HouseholdId, nameof(IHouseholdClient.GroceryCategoryDeleted), client => client.GroceryCategoryDeleted(deleted));
+
+    public Task GroceryCategoriesReorderedAsync(GroceryCategoriesReorderedEvent reordered) =>
+        broadcaster.SendAsync(reordered.HouseholdId, nameof(IHouseholdClient.GroceryCategoriesReordered), client => client.GroceryCategoriesReordered(reordered));
 }

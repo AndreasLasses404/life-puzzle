@@ -47,7 +47,7 @@ public class GroceryCategoryAndShopperTests : IClassFixture<IntegrationTestWebAp
     }
 
     [Fact]
-    public async Task CreateItemWithUnknownCategory_ReturnsBadRequest()
+    public async Task CreateItemWithFreeTextCategory_IsAccepted()
     {
         var household = await _client.CreateHouseholdAsync();
         var list = await _client.CreateGroceryListAsync(household.Id);
@@ -56,11 +56,11 @@ public class GroceryCategoryAndShopperTests : IClassFixture<IntegrationTestWebAp
             $"{ListUrl(household.Id, list.Id)}/items",
             new CreateGroceryItemRequest { Name = "Milk", Category = "Aisle7" });
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Aisle7", (await ApiClientExtensions.ReadCreatedAsync<GroceryItemResponse>(response)).Category);
     }
 
     [Fact]
-    public async Task UpdateItemWithUnknownCategory_ReturnsBadRequest()
+    public async Task UpdateItemWithFreeTextCategory_IsAccepted()
     {
         var household = await _client.CreateHouseholdAsync();
         var list = await _client.CreateGroceryListAsync(household.Id);
@@ -69,6 +69,19 @@ public class GroceryCategoryAndShopperTests : IClassFixture<IntegrationTestWebAp
         var response = await _client.PutAsJsonAsync(
             $"{ListUrl(household.Id, list.Id)}/items/{item.Id}",
             new UpdateGroceryItemRequest { Name = "Milk", Category = "Aisle7" });
+
+        Assert.Equal("Aisle7", (await ApiClientExtensions.ReadOkAsync<GroceryItemResponse>(response)).Category);
+    }
+
+    [Fact]
+    public async Task CreateItemWithCategoryOverTheLimit_ReturnsBadRequest()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+
+        var response = await _client.PostAsJsonAsync(
+            $"{ListUrl(household.Id, list.Id)}/items",
+            new CreateGroceryItemRequest { Name = "Milk", Category = new string('x', 51) });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
