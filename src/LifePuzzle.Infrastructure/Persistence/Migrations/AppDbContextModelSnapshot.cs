@@ -116,6 +116,12 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("CompletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CompletedByMemberId")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -130,14 +136,21 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("ShopperMemberId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTimeOffset?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CompletedByMemberId");
+
                     b.HasIndex("ShopperMemberId");
 
-                    b.HasIndex("HouseholdId", "CreatedAtUtc");
+                    b.HasIndex("HouseholdId", "Status", "CreatedAtUtc");
 
                     b.ToTable("GroceryLists", (string)null);
                 });
@@ -456,6 +469,11 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .HasForeignKey("HouseholdId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("LifePuzzle.Domain.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("CompletedByMemberId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("LifePuzzle.Domain.Members.Member", null)
                         .WithMany()

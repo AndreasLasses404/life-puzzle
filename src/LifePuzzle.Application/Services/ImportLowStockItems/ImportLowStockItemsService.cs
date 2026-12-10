@@ -28,6 +28,11 @@ public sealed class ImportLowStockItemsService(
             return Result.Failure<LowStockImportResponse>(GroceryListErrors.NotFound(request.GroceryListId));
         }
 
+        if (list.IsDone)
+        {
+            return Result.Failure<LowStockImportResponse>(GroceryListErrors.Done());
+        }
+
         var alreadyLinked = await itemRepository.GetLinkedPantryItemIdsAsync(list.Id, cancellationToken);
         var lowStock = await pantryRepository.GetLowStockAsync(list.HouseholdId, GroceryList.MaxItems + alreadyLinked.Count, cancellationToken);
         var missing = lowStock.Where(p => !alreadyLinked.Contains(p.Id)).ToList();

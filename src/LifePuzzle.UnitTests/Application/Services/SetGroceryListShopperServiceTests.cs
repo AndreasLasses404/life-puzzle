@@ -42,6 +42,19 @@ public class SetGroceryListShopperServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_ListDone_ReturnsConflictAndChangesNothing()
+    {
+        _list.MarkDone(Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        var result = await _service.ExecuteAsync(Command(_list.Id, _memberId), CancellationToken.None);
+
+        Assert.Equal("GroceryList.Done", result.Error!.Code);
+        Assert.Null(_list.ShopperMemberId);
+        _listRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ExecuteAsync_NullMember_ClearsShopperAndNotifies()
     {
         _list.SetShopper(_memberId);

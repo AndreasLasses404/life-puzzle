@@ -6,6 +6,9 @@ public sealed record GroceryListDetailResponse(
     Guid HouseholdId,
     string Name,
     Guid? ShopperMemberId,
+    string Status,
+    DateTimeOffset? CompletedAtUtc,
+    Guid? CompletedByMemberId,
     IReadOnlyList<GroceryItemResponse> Items,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc);

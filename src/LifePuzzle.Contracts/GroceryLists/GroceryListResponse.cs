@@ -5,5 +5,8 @@ public sealed record GroceryListResponse(
     Guid HouseholdId,
     string Name,
     Guid? ShopperMemberId,
+    string Status,
+    DateTimeOffset? CompletedAtUtc,
+    Guid? CompletedByMemberId,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? UpdatedAtUtc);

@@ -24,6 +24,11 @@ public sealed class CreateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(GroceryListErrors.NotFound(request.List.GroceryListId));
         }
 
+        if (list.IsDone)
+        {
+            return Result.Failure<GroceryItemResponse>(GroceryListErrors.Done());
+        }
+
         // A soft limit: two simultaneous adds to a full list can overshoot it by one, which is harmless.
         if (await itemRepository.CountAsync(list.Id, cancellationToken) >= GroceryList.MaxItems)
         {

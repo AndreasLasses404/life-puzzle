@@ -196,6 +196,45 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(IsNullable(schema.GetProperty("properties").GetProperty("shopperMemberId")));
     }
 
+    [Theory]
+    [InlineData("GroceryListResponse")]
+    [InlineData("GroceryListDetailResponse")]
+    public async Task SwaggerDocument_GroceryListStatusFields_AreDocumented(string schemaName)
+    {
+        var schema = await GetSchemaAsync(schemaName);
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        var properties = schema.GetProperty("properties");
+        Assert.Contains("status", required);
+        Assert.False(IsNullable(properties.GetProperty("status")));
+        Assert.DoesNotContain("completedAtUtc", required);
+        Assert.True(IsNullable(properties.GetProperty("completedAtUtc")));
+        Assert.DoesNotContain("completedByMemberId", required);
+        Assert.True(IsNullable(properties.GetProperty("completedByMemberId")));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_SetGroceryListStatusRequest_RequiresStatus()
+    {
+        var request = await GetSchemaAsync("SetGroceryListStatusRequest");
+
+        var required = request.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("status", required);
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_GroceryListStatusPathAndFilter_AreDocumented()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+        var paths = document.GetProperty("paths");
+
+        Assert.True(paths
+            .GetProperty("/api/households/{householdId}/grocery-lists/{groceryListId}/status")
+            .TryGetProperty("put", out _));
+        var list = paths.GetProperty("/api/households/{householdId}/grocery-lists").GetProperty("get");
+        Assert.Contains(list.GetProperty("parameters").EnumerateArray(), p => p.GetProperty("name").GetString() == "status");
+    }
+
     [Fact]
     public async Task SwaggerDocument_GroceryListShopperPath_HasAPutOperation()
     {

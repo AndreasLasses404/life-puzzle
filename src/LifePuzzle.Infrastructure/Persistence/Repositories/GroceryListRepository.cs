@@ -9,10 +9,15 @@ public sealed class GroceryListRepository(AppDbContext dbContext) : IGroceryList
     public Task<GroceryList?> GetAsync(Guid householdId, Guid groceryListId, CancellationToken cancellationToken) =>
         dbContext.GroceryLists.SingleOrDefaultAsync(l => l.HouseholdId == householdId && l.Id == groceryListId, cancellationToken);
 
-    public async Task<(IReadOnlyList<GroceryList> Items, int TotalCount)> GetPagedAsync(Guid householdId, int skip, int take, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<GroceryList> Items, int TotalCount)> GetPagedAsync(Guid householdId, GroceryListStatus? status, int skip, int take, CancellationToken cancellationToken)
     {
-        var query = dbContext.GroceryLists.AsNoTracking()
-            .Where(l => l.HouseholdId == householdId)
+        var lists = dbContext.GroceryLists.AsNoTracking().Where(l => l.HouseholdId == householdId);
+        if (status is { } wanted)
+        {
+            lists = lists.Where(l => l.Status == wanted);
+        }
+
+        var query = lists
             .OrderByDescending(l => l.CreatedAtUtc)
             .ThenBy(l => l.Id);
 
