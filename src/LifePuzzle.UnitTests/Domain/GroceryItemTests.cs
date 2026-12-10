@@ -70,25 +70,41 @@ public class GroceryItemTests
     }
 
     [Fact]
-    public void Create_WithCategory_SetsItAndWithoutLeavesNull()
+    public void Create_WithCategory_LinksItAndWithoutLeavesNull()
     {
-        var withCategory = GroceryItem.Create(Guid.NewGuid(), "Milk", null, GroceryCategory.Dairy);
-        var without = GroceryItem.Create(Guid.NewGuid(), "Candles", null);
+        var listId = Guid.NewGuid();
+        var dairy = GroceryCategory.Create(listId, "Dairy", 0);
 
-        Assert.Equal(GroceryCategory.Dairy, withCategory.Category);
+        var withCategory = GroceryItem.Create(listId, "Milk", null, dairy);
+        var without = GroceryItem.Create(listId, "Candles", null);
+
+        Assert.Equal(dairy.Id, withCategory.CategoryId);
+        Assert.Same(dairy, withCategory.Category);
+        Assert.Null(without.CategoryId);
         Assert.Null(without.Category);
     }
 
     [Fact]
     public void Update_ChangesCategoryAndWithoutClearsIt()
     {
-        var item = GroceryItem.Create(Guid.NewGuid(), "Milk", null);
+        var listId = Guid.NewGuid();
+        var dairy = GroceryCategory.Create(listId, "Dairy", 0);
+        var item = GroceryItem.Create(listId, "Milk", null);
 
-        item.Update("Milk", null, isChecked: false, GroceryCategory.Dairy);
-        Assert.Equal(GroceryCategory.Dairy, item.Category);
+        item.Update("Milk", null, isChecked: false, dairy);
+        Assert.Equal(dairy.Id, item.CategoryId);
 
         item.Update("Milk", null, isChecked: false);
+        Assert.Null(item.CategoryId);
         Assert.Null(item.Category);
+    }
+
+    [Fact]
+    public void Create_WithCategoryOfAnotherList_Throws()
+    {
+        var category = GroceryCategory.Create(Guid.NewGuid(), "Dairy", 0);
+
+        Assert.Throws<DomainException>(() => GroceryItem.Create(Guid.NewGuid(), "Milk", null, category));
     }
 
     [Theory]

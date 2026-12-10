@@ -13,10 +13,11 @@ public sealed class CreateGroceryItemRequest
     public string? Quantity { get; init; }
 
     /// <summary>
-    /// The aisle: "Produce", "Bakery", "MeatAndFish", "Dairy", "Frozen", "DryGoods", "Snacks", "Drinks", "Household" or "Other";
-    /// null when not given.
+    /// Free-text category name (trimmed, at most 50 characters). A name matching one of the list's categories
+    /// ignoring case links to it; an unknown name creates a new category at the end of the list's order.
+    /// Null or whitespace means uncategorized.
     /// </summary>
-    [AllowedValues("Produce", "Bakery", "MeatAndFish", "Dairy", "Frozen", "DryGoods", "Snacks", "Drinks", "Household", "Other", null)]
+    [MaxLength(50)]
     public string? Category { get; init; }
 
     /// <summary>Links the item to the pantry item it restocks when the list is put away. Omit to leave it unlinked.</summary>

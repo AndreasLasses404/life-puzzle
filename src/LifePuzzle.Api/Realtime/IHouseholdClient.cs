@@ -22,6 +22,12 @@ public interface IHouseholdClient
 
     Task GroceryItemDeleted(GroceryItemDeletedEvent deleted);
 
+    Task GroceryCategoryCreated(GroceryCategoryResponse category);
+
+    Task GroceryCategoryDeleted(GroceryCategoryDeletedEvent deleted);
+
+    Task GroceryCategoriesReordered(GroceryCategoriesReorderedEvent reordered);
+
     Task PantryItemCreated(PantryItemResponse item);
 
     Task PantryItemUpdated(PantryItemResponse item);

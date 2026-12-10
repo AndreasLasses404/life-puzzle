@@ -43,6 +43,37 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
     }
 
     [Fact]
+    public async Task Member_ReceivesCategoryChanges_IncludingTheOneAnItemCreates()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var list = await _owner.CreateGroceryListAsync(household.Id);
+        await using var connection = await ConnectAsync(TestUser.Owner);
+        var created = Receive<GroceryCategoryResponse>(connection, "GroceryCategoryCreated");
+        var reordered = Receive<GroceryCategoriesReorderedEvent>(connection, "GroceryCategoriesReordered");
+        var deleted = Receive<GroceryCategoryDeletedEvent>(connection, "GroceryCategoryDeleted");
+        await connection.InvokeAsync("JoinHousehold", household.Id);
+        var url = $"/api/households/{household.Id}/grocery-lists/{list.Id}";
+
+        var dairy = await ApiClientExtensions.ReadCreatedAsync<GroceryCategoryResponse>(
+            await _owner.PostAsJsonAsync($"{url}/categories", new CreateGroceryCategoryRequest { Name = "Dairy" }));
+        Assert.Equal(dairy, await created.WaitAsync(Timeout));
+
+        // The category an item creates is announced like one added directly.
+        created = Receive<GroceryCategoryResponse>(connection, "GroceryCategoryCreated");
+        await _owner.PostAsJsonAsync($"{url}/items", new CreateGroceryItemRequest { Name = "Bread", Category = "Bakery" });
+        var bakery = await created.WaitAsync(Timeout);
+        Assert.Equal(("Bakery", 1, list.Id), (bakery.Name, bakery.Position, bakery.GroceryListId));
+
+        await _owner.PutAsJsonAsync($"{url}/categories/order", new ReorderGroceryCategoriesRequest { CategoryIds = [bakery.Id, dairy.Id] });
+        var order = await reordered.WaitAsync(Timeout);
+        Assert.Equal((household.Id, list.Id), (order.HouseholdId, order.GroceryListId));
+        Assert.Equal([bakery.Id, dairy.Id], order.Categories.Select(c => c.Id));
+
+        await _owner.DeleteAsync($"{url}/categories/{dairy.Id}");
+        Assert.Equal(new GroceryCategoryDeletedEvent(household.Id, list.Id, dairy.Id), await deleted.WaitAsync(Timeout));
+    }
+
+    [Fact]
     public async Task Member_ReceivesPantryAdjustments()
     {
         var household = await _owner.CreateHouseholdAsync();

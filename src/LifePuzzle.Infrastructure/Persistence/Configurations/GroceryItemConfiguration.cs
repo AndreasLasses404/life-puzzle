@@ -20,10 +20,6 @@ public sealed class GroceryItemConfiguration : IEntityTypeConfiguration<GroceryI
         builder.Property(i => i.Quantity)
             .HasMaxLength(GroceryItem.MaxQuantityLength);
 
-        builder.Property(i => i.Category)
-            .HasConversion<string>()
-            .HasMaxLength(20);
-
         builder.Property(i => i.PantryQuantity)
             .HasPrecision(12, PantryItem.QuantityDecimals);
 
@@ -36,6 +32,14 @@ public sealed class GroceryItemConfiguration : IEntityTypeConfiguration<GroceryI
             .WithMany()
             .HasForeignKey(i => i.GroceryListId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // A category that still has items cannot be deleted; the service checks first, the database settles races.
+        builder.HasOne(i => i.Category)
+            .WithMany()
+            .HasForeignKey(i => i.CategoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(i => i.CategoryId);
 
         // Deleting a pantry item only unlinks the grocery items that restock it.
         builder.HasOne<PantryItem>()

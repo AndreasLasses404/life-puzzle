@@ -6,7 +6,10 @@ using LifePuzzle.Contracts.GroceryLists;
 
 namespace LifePuzzle.Application.Queries.GetGroceryListById;
 
-public sealed class GetGroceryListByIdQuery(IGroceryListRepository listRepository, IGroceryItemRepository itemRepository)
+public sealed class GetGroceryListByIdQuery(
+    IGroceryListRepository listRepository,
+    IGroceryItemRepository itemRepository,
+    IGroceryCategoryRepository categoryRepository)
     : IGetGroceryListByIdQuery
 {
     public async Task<Result<GroceryListDetailResponse>> ExecuteAsync(GroceryListKey request, CancellationToken cancellationToken)
@@ -17,7 +20,8 @@ public sealed class GetGroceryListByIdQuery(IGroceryListRepository listRepositor
             return Result.Failure<GroceryListDetailResponse>(GroceryListErrors.NotFound(request.GroceryListId));
         }
 
+        var categories = await categoryRepository.GetByListReadOnlyAsync(list.Id, cancellationToken);
         var items = await itemRepository.GetByListAsync(list.Id, cancellationToken);
-        return list.ToDetailResponse(items);
+        return list.ToDetailResponse(categories, items);
     }
 }

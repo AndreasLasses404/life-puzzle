@@ -24,7 +24,10 @@ public sealed class GroceryItem : AuditableEntity
     /// <summary>How much to add to the linked pantry item, in its unit; null when not linked.</summary>
     public decimal? PantryQuantity { get; private set; }
 
-    /// <summary>The aisle this item is found in; null when not categorised.</summary>
+    /// <summary>The category of the same list this item is grouped under; null when not categorised.</summary>
+    public Guid? CategoryId { get; private set; }
+
+    /// <summary>The category named by <see cref="CategoryId"/>; only populated when loaded or assigned.</summary>
     public GroceryCategory? Category { get; private set; }
 
     private GroceryItem(Guid id, Guid groceryListId)
@@ -63,7 +66,13 @@ public sealed class GroceryItem : AuditableEntity
         Name = Guard.RequiredText(name, MaxNameLength, "Name");
         Quantity = NormalizeQuantity(quantity);
         IsChecked = isChecked;
+        if (category is not null && category.GroceryListId != GroceryListId)
+        {
+            throw new DomainException("A grocery item can only use a category of its own list.");
+        }
+
         Category = category;
+        CategoryId = category?.Id;
         PantryItemId = pantryLink?.PantryItemId;
         PantryQuantity = pantryLink?.Quantity;
     }
