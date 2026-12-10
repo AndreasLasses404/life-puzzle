@@ -5,7 +5,8 @@ using LifePuzzle.Application.Repositories;
 
 namespace LifePuzzle.Application.Services.DeleteScheduleEvent;
 
-public sealed class DeleteScheduleEventService(IScheduleEventRepository eventRepository) : IDeleteScheduleEventService
+public sealed class DeleteScheduleEventService(IScheduleEventRepository eventRepository, ScheduleEventWriteAccess writeAccess)
+    : IDeleteScheduleEventService
 {
     public async Task<Result<Unit>> ExecuteAsync(ScheduleEventKey request, CancellationToken cancellationToken)
     {
@@ -13,6 +14,12 @@ public sealed class DeleteScheduleEventService(IScheduleEventRepository eventRep
         if (scheduleEvent is null)
         {
             return Result.Failure<Unit>(ScheduleEventErrors.NotFound(request.ScheduleEventId));
+        }
+
+        var access = await writeAccess.CheckAsync(request.HouseholdId, [scheduleEvent.MemberId], cancellationToken);
+        if (access.IsFailure)
+        {
+            return Result.Failure<Unit>(access.Error!);
         }
 
         eventRepository.Remove(scheduleEvent);

@@ -7,7 +7,10 @@ using LifePuzzle.Contracts.Schedule;
 
 namespace LifePuzzle.Application.Services.UpdateScheduleEvent;
 
-public sealed class UpdateScheduleEventService(IScheduleEventRepository eventRepository, IMemberRepository memberRepository, ICurrentUser currentUser)
+public sealed class UpdateScheduleEventService(
+    IScheduleEventRepository eventRepository,
+    IMemberRepository memberRepository,
+    ScheduleEventWriteAccess writeAccess)
     : IUpdateScheduleEventService
 {
     public async Task<Result<ScheduleEventResponse>> ExecuteAsync(UpdateScheduleEventCommand request, CancellationToken cancellationToken)
@@ -20,7 +23,7 @@ public sealed class UpdateScheduleEventService(IScheduleEventRepository eventRep
         }
 
         var body = request.Body;
-        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil, Guid.Parse(currentUser.UserId), body.MemberId ?? null);
+        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil);
         if (days.IsFailure)
         {
             return Result.Failure<ScheduleEventResponse>(days.Error!);
@@ -30,6 +33,13 @@ public sealed class UpdateScheduleEventService(IScheduleEventRepository eventRep
             && !(await memberRepository.GetIdsAsync(key.HouseholdId, cancellationToken)).Contains(memberId))
         {
             return Result.Failure<ScheduleEventResponse>(ScheduleEventErrors.InvalidMember(memberId));
+        }
+
+        // Both the member it was for and the one it is moved to.
+        var access = await writeAccess.CheckAsync(key.HouseholdId, [scheduleEvent.MemberId, body.MemberId], cancellationToken);
+        if (access.IsFailure)
+        {
+            return Result.Failure<ScheduleEventResponse>(access.Error!);
         }
 
         scheduleEvent.Update(

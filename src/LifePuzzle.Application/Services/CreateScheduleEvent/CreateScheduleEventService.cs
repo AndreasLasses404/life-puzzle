@@ -10,12 +10,12 @@ namespace LifePuzzle.Application.Services.CreateScheduleEvent;
 public sealed class CreateScheduleEventService(
     IScheduleEventRepository eventRepository,
     IMemberRepository memberRepository,
-    ICurrentUser currentUser) : ICreateScheduleEventService
+    ScheduleEventWriteAccess writeAccess) : ICreateScheduleEventService
 {
     public async Task<Result<ScheduleEventResponse>> ExecuteAsync(CreateScheduleEventCommand request, CancellationToken cancellationToken)
     {
         var body = request.Body;
-        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil, Guid.Parse(currentUser.UserId), body.MemberId ?? null);
+        var days = ScheduleEventRules.Validate(body.Start, body.End, body.IsAllDay, body.RepeatDays, body.RepeatUntil);
         if (days.IsFailure)
         {
             return Result.Failure<ScheduleEventResponse>(days.Error!);
@@ -27,17 +27,17 @@ public sealed class CreateScheduleEventService(
             return Result.Failure<ScheduleEventResponse>(ScheduleEventErrors.InvalidMember(memberId));
         }
 
-        var caller = await memberRepository.GetMembershipAsync(request.HouseholdId, currentUser.UserId, cancellationToken);
-        if (caller is null)
+        var caller = await writeAccess.CheckAsync(request.HouseholdId, [body.MemberId], cancellationToken);
+        if (caller.IsFailure)
         {
-            return Result.Failure<ScheduleEventResponse>(HouseholdErrors.NotFound(request.HouseholdId));
+            return Result.Failure<ScheduleEventResponse>(caller.Error!);
         }
 
         var scheduleEvent = ScheduleEvent.Create(
             request.HouseholdId,
             body.Title,
             body.MemberId,
-            caller.MemberId,
+            caller.Value.MemberId,
             body.Start,
             body.End,
             body.IsAllDay,
