@@ -136,6 +136,19 @@ public class MoveGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_ListDone_ReturnsConflictAndChangesNothing()
+    {
+        _list.MarkDone(Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        var result = await _service.ExecuteAsync(Command(_dairy[0], "Frozen", 0), CancellationToken.None);
+
+        Assert.Equal("GroceryList.Done", result.Error!.Code);
+        Assert.Equal((_categories["Dairy"].Id, 0), (_dairy[0].CategoryId, _dairy[0].Position));
+        _itemRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ListMissing_ReturnsNotFoundAndDoesNotSaveOrNotify()
     {
         var command = new MoveGroceryItemCommand(

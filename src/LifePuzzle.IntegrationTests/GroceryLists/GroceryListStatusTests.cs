@@ -225,6 +225,7 @@ public class GroceryListStatusTests : IClassFixture<IntegrationTestWebAppFactory
             ["import"] = await _client.PostAsync($"{url}/low-stock-imports", content: null),
             ["put-away"] = await _client.PostAsync($"{url}/put-aways", content: null),
             ["shopper"] = await _client.PutAsJsonAsync($"{url}/shopper", new SetGroceryListShopperRequest { MemberId = household.MemberId }),
+            ["move"] = await _client.PutAsJsonAsync($"{url}/items/{bread.Id}/position", new MoveGroceryItemRequest { Position = 0 }),
         };
 
         foreach (var (name, response) in responses)
@@ -235,6 +236,7 @@ public class GroceryListStatusTests : IClassFixture<IntegrationTestWebAppFactory
 
         var detail = await _client.GetFromJsonAsync<GroceryListDetailResponse>(url);
         Assert.Equal(["Milk", "Bread"], detail!.Items.Select(i => i.Name));
+        Assert.Equal([0, 1], detail.Items.Select(i => i.Position));
         Assert.False(detail.Items.Single(i => i.Name == "Milk").IsChecked);
         Assert.True(detail.Items.Single(i => i.Name == "Bread").IsChecked);
         Assert.Null(detail.ShopperMemberId);
