@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace LifePuzzle.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261210200123_AddGroceryItemPosition")]
+    [Migration("20261211185534_AddGroceryItemPosition")]
     partial class AddGroceryItemPosition
     {
         /// <inheritdoc />
@@ -66,15 +66,52 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.ToTable("MonthEntries", (string)null);
                 });
 
+            modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GroceryListId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GroceryListId", "NormalizedName")
+                        .IsUnique();
+
+                    b.HasIndex("GroceryListId", "Position");
+
+                    b.ToTable("GroceryCategories", (string)null);
+                });
+
             modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryItem", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Category")
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
+                    b.Property<Guid?>("CategoryId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -109,11 +146,13 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CategoryId");
+
                     b.HasIndex("PantryItemId");
 
                     b.HasIndex("GroceryListId", "CreatedAtUtc");
 
-                    b.HasIndex("GroceryListId", "Category", "Position");
+                    b.HasIndex("GroceryListId", "CategoryId", "Position");
 
                     b.ToTable("GroceryItems", (string)null);
                 });
@@ -443,8 +482,22 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryCategory", b =>
+                {
+                    b.HasOne("LifePuzzle.Domain.GroceryLists.GroceryList", null)
+                        .WithMany()
+                        .HasForeignKey("GroceryListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryItem", b =>
                 {
+                    b.HasOne("LifePuzzle.Domain.GroceryLists.GroceryCategory", "Category")
+                        .WithMany()
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("LifePuzzle.Domain.GroceryLists.GroceryList", null)
                         .WithMany()
                         .HasForeignKey("GroceryListId")
@@ -455,6 +508,8 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("PantryItemId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Category");
                 });
 
             modelBuilder.Entity("LifePuzzle.Domain.GroceryLists.GroceryList", b =>

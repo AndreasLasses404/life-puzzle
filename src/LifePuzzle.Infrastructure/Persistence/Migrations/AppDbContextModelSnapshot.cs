@@ -149,7 +149,7 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("GroceryListId", "CreatedAtUtc");
 
-                    b.HasIndex("GroceryListId", "Category", "Position");
+                    b.HasIndex("GroceryListId", "CategoryId", "Position");
 
                     b.ToTable("GroceryItems", (string)null);
                 });

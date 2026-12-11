@@ -253,8 +253,8 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
 
         Assert.Equal("MoveGroceryItem", operation.GetProperty("operationId").GetString());
         Assert.False(string.IsNullOrWhiteSpace(operation.GetProperty("summary").GetString()));
-        Assert.False(HasRequired(request, "category"));
-        Assert.True(IsNullable(request.GetProperty("properties").GetProperty("category")));
+        Assert.False(HasRequired(request, "categoryId"));
+        Assert.True(IsNullable(request.GetProperty("properties").GetProperty("categoryId")));
         Assert.Equal(0, request.GetProperty("properties").GetProperty("position").GetProperty("minimum").GetInt32());
         var required = reordered.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
         Assert.Contains("householdId", required);

@@ -1,4 +1,5 @@
 using LifePuzzle.Application.Common;
+using LifePuzzle.Application.Common.Exceptions;
 using LifePuzzle.Application.Realtime;
 using LifePuzzle.Application.Repositories;
 using LifePuzzle.Application.Services.MoveGroceryItem;
@@ -11,20 +12,29 @@ namespace LifePuzzle.UnitTests.Application.Services;
 public class MoveGroceryItemServiceTests
 {
     private readonly Mock<IGroceryListRepository> _listRepository = new();
+    private readonly Mock<IGroceryCategoryRepository> _categoryRepository = new();
     private readonly Mock<IGroceryItemRepository> _itemRepository = new();
     private readonly Mock<IGroceryListNotifier> _notifier = new();
     private readonly MoveGroceryItemService _service;
     private readonly Guid _householdId = Guid.NewGuid();
     private readonly GroceryList _list;
+    private readonly Dictionary<string, GroceryCategory> _categories;
     private readonly GroceryItem[] _dairy;
     private readonly GroceryItem[] _frozen;
 
     public MoveGroceryItemServiceTests()
     {
-        _service = new MoveGroceryItemService(_listRepository.Object, _itemRepository.Object, _notifier.Object);
+        _service = new MoveGroceryItemService(_listRepository.Object, _categoryRepository.Object, _itemRepository.Object, _notifier.Object);
         _list = GroceryList.Create(_householdId, "Weekly");
-        _dairy = new[] { "Milk", "Cheese", "Butter" }.Select((n, i) => GroceryItem.Create(_list.Id, n, null, GroceryCategory.Dairy, position: i)).ToArray();
-        _frozen = new[] { "Peas", "Ice cream" }.Select((n, i) => GroceryItem.Create(_list.Id, n, null, GroceryCategory.Frozen, position: i)).ToArray();
+        _categories = new[] { "Dairy", "Frozen", "Bakery" }
+            .Select((n, i) => GroceryCategory.Create(_list.Id, n, i))
+            .ToDictionary(c => c.Name);
+        _dairy = new[] { "Milk", "Cheese", "Butter" }.Select((n, i) => GroceryItem.Create(_list.Id, n, null, _categories["Dairy"], position: i)).ToArray();
+        _frozen = new[] { "Peas", "Ice cream" }.Select((n, i) => GroceryItem.Create(_list.Id, n, null, _categories["Frozen"], position: i)).ToArray();
+        foreach (var category in _categories.Values)
+        {
+            _categoryRepository.Setup(r => r.GetAsync(_list.Id, category.Id, It.IsAny<CancellationToken>())).ReturnsAsync(category);
+        }
 
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
         foreach (var item in _dairy.Concat(_frozen))
@@ -32,9 +42,10 @@ public class MoveGroceryItemServiceTests
             _itemRepository.Setup(r => r.GetAsync(_list.Id, item.Id, It.IsAny<CancellationToken>())).ReturnsAsync(item);
         }
 
-        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, GroceryCategory.Dairy, It.IsAny<CancellationToken>())).ReturnsAsync(_dairy);
-        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, GroceryCategory.Frozen, It.IsAny<CancellationToken>())).ReturnsAsync(_frozen);
-        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, GroceryCategory.Bakery, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, _categories["Dairy"].Id, It.IsAny<CancellationToken>())).ReturnsAsync(_dairy);
+        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, _categories["Frozen"].Id, It.IsAny<CancellationToken>())).ReturnsAsync(_frozen);
+        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, _categories["Bakery"].Id, It.IsAny<CancellationToken>())).ReturnsAsync([]);
+        _itemRepository.Setup(r => r.GetGroupAsync(_list.Id, null, It.IsAny<CancellationToken>())).ReturnsAsync([]);
     }
 
     [Fact]
@@ -92,11 +103,44 @@ public class MoveGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_ToUncategorised_UsesTheNullCategoryGroup()
+    {
+        var result = await _service.ExecuteAsync(Command(_dairy[0], null, 0), CancellationToken.None);
+
+        Assert.Equal(("Milk", (string?)null, 0), (result.Value.Items[0].Name, result.Value.Items[0].Category, result.Value.Items[0].Position));
+        Assert.Null(_dairy[0].CategoryId);
+        Assert.Equal(["Milk", "Cheese", "Butter"], result.Value.Items.Select(i => i.Name));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CategoryNotOnTheList_ReturnsNotFoundAndDoesNotSaveOrNotify()
+    {
+        var result = await _service.ExecuteAsync(CommandForId(_dairy[0], Guid.NewGuid(), 0), CancellationToken.None);
+
+        Assert.Equal("GroceryCategory.NotFound", result.Error!.Code);
+        Assert.Equal(_categories["Dairy"].Id, _dairy[0].CategoryId);
+        _itemRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_TargetCategoryDeletedConcurrently_ReturnsConflictAndDoesNotNotify()
+    {
+        _itemRepository.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PersistenceConflictException("conflict", new InvalidOperationException()));
+
+        var result = await _service.ExecuteAsync(Command(_dairy[0], "Frozen", 0), CancellationToken.None);
+
+        Assert.Equal("GroceryCategory.Conflict", result.Error!.Code);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ListMissing_ReturnsNotFoundAndDoesNotSaveOrNotify()
     {
         var command = new MoveGroceryItemCommand(
             new GroceryItemKey(new GroceryListKey(_householdId, Guid.NewGuid()), _dairy[0].Id),
-            new MoveGroceryItemRequest { Category = "Dairy", Position = 0 });
+            new MoveGroceryItemRequest { CategoryId = _categories["Dairy"].Id, Position = 0 });
 
         var result = await _service.ExecuteAsync(command, CancellationToken.None);
 
@@ -110,7 +154,7 @@ public class MoveGroceryItemServiceTests
     {
         var command = new MoveGroceryItemCommand(
             new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), Guid.NewGuid()),
-            new MoveGroceryItemRequest { Category = "Dairy", Position = 0 });
+            new MoveGroceryItemRequest { CategoryId = _categories["Dairy"].Id, Position = 0 });
 
         var result = await _service.ExecuteAsync(command, CancellationToken.None);
 
@@ -120,7 +164,10 @@ public class MoveGroceryItemServiceTests
     }
 
     private MoveGroceryItemCommand Command(GroceryItem item, string? category, int position) =>
+        CommandForId(item, category is null ? null : _categories[category].Id, position);
+
+    private MoveGroceryItemCommand CommandForId(GroceryItem item, Guid? categoryId, int position) =>
         new(
             new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), item.Id),
-            new MoveGroceryItemRequest { Category = category, Position = position });
+            new MoveGroceryItemRequest { CategoryId = categoryId, Position = position });
 }

@@ -107,32 +107,30 @@ public class UpdateGroceryItemServiceTests
     [Fact]
     public async Task ExecuteAsync_CategoryChanged_MovesToTheEndOfTheNewCategory()
     {
-        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, GroceryCategory.Dairy, It.IsAny<CancellationToken>())).ReturnsAsync(4);
+        var dairy = GroceryCategory.Create(_list.Id, "Dairy", 0);
+        SetCategories(dairy);
+        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, dairy.Id, It.IsAny<CancellationToken>())).ReturnsAsync(4);
 
-        var result = await _service.ExecuteAsync(
-            new UpdateGroceryItemCommand(
-                new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), _item.Id),
-                new UpdateGroceryItemRequest { Name = "Milk", Category = "Dairy" }),
-            CancellationToken.None);
+        var result = await _service.ExecuteAsync(WithCategory("Dairy"), CancellationToken.None);
 
         Assert.Equal(4, result.Value.Position);
+        Assert.Equal(dairy.Id, _item.CategoryId);
         Assert.Equal(4, _item.Position);
     }
 
     [Fact]
     public async Task ExecuteAsync_CategoryUnchanged_KeepsThePosition()
     {
-        _item.MoveTo(GroceryCategory.Dairy, 2);
-        _itemRepository.Setup(r => r.GetNextPositionAsync(It.IsAny<Guid>(), It.IsAny<GroceryCategory?>(), It.IsAny<CancellationToken>())).ReturnsAsync(9);
+        var dairy = GroceryCategory.Create(_list.Id, "Dairy", 0);
+        SetCategories(dairy);
+        _item.MoveTo(dairy, 2);
+        _itemRepository.Setup(r => r.GetNextPositionAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>())).ReturnsAsync(9);
 
-        var result = await _service.ExecuteAsync(
-            new UpdateGroceryItemCommand(
-                new GroceryItemKey(new GroceryListKey(_householdId, _list.Id), _item.Id),
-                new UpdateGroceryItemRequest { Name = "Oat milk", Category = "Dairy" }),
-            CancellationToken.None);
+        // A different spelling of the same category is not a category change.
+        var result = await _service.ExecuteAsync(WithCategory("dairy"), CancellationToken.None);
 
         Assert.Equal(2, result.Value.Position);
-        _itemRepository.Verify(r => r.GetNextPositionAsync(It.IsAny<Guid>(), It.IsAny<GroceryCategory?>(), It.IsAny<CancellationToken>()), Times.Never);
+        _itemRepository.Verify(r => r.GetNextPositionAsync(It.IsAny<Guid>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

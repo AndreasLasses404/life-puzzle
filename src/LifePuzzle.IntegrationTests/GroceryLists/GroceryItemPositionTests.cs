@@ -163,18 +163,33 @@ public class GroceryItemPositionTests : IClassFixture<IntegrationTestWebAppFacto
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
-    [Theory]
-    [InlineData("Aisle7", 0)]
-    [InlineData("Dairy", -1)]
-    public async Task Move_InvalidInput_ReturnsValidationProblem(string category, int position)
+    [Fact]
+    public async Task Move_NegativePosition_ReturnsValidationProblem()
     {
         var (householdId, listId) = await NewListAsync();
         var milk = await AddAsync(householdId, listId, "Milk", "Dairy");
 
-        var response = await MoveAsync(_client, householdId, listId, milk.Id, category, position);
+        var response = await MoveAsync(_client, householdId, listId, milk.Id, "Dairy", -1);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal(0, (await ReadDetailAsync(householdId, listId)).Items.Single().Position);
+    }
+
+    [Fact]
+    public async Task Move_CategoryOfAnotherList_ReturnsNotFound_AndChangesNothing()
+    {
+        var (householdId, listId) = await NewListAsync();
+        var milk = await AddAsync(householdId, listId, "Milk", "Dairy");
+        var otherList = await _client.CreateGroceryListAsync(householdId, "Other");
+        await AddAsync(householdId, otherList.Id, "Peas", "Frozen");
+        var foreignCategory = (await ReadDetailAsync(householdId, otherList.Id)).Categories.Single();
+
+        var unknown = await MoveToCategoryIdAsync(_client, householdId, listId, milk.Id, Guid.NewGuid(), 0);
+        var foreign = await MoveToCategoryIdAsync(_client, householdId, listId, milk.Id, foreignCategory.Id, 0);
+
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        Assert.Equal("Dairy", (await ReadDetailAsync(householdId, listId)).Items.Single().Category);
     }
 
     [Fact]
@@ -244,8 +259,31 @@ public class GroceryItemPositionTests : IClassFixture<IntegrationTestWebAppFacto
 
     private static string ListUrl(Guid householdId, Guid listId) => $"/api/households/{householdId}/grocery-lists/{listId}";
 
-    private static Task<HttpResponseMessage> MoveAsync(HttpClient client, Guid householdId, Guid listId, Guid itemId, string? category, int position) =>
+    /// <summary>Moves to the list's category with that name, which the owner adds first if the list does not have it yet.</summary>
+    private async Task<HttpResponseMessage> MoveAsync(HttpClient client, Guid householdId, Guid listId, Guid itemId, string? category, int position) =>
+        await MoveToCategoryIdAsync(client, householdId, listId, itemId, category is null ? null : await CategoryIdAsync(householdId, listId, category), position);
+
+    private static Task<HttpResponseMessage> MoveToCategoryIdAsync(HttpClient client, Guid householdId, Guid listId, Guid itemId, Guid? categoryId, int position) =>
         client.PutAsJsonAsync(
             $"{ListUrl(householdId, listId)}/items/{itemId}/position",
-            new MoveGroceryItemRequest { Category = category, Position = position });
+            new MoveGroceryItemRequest { CategoryId = categoryId, Position = position });
+
+    /// <summary>The id of the list's category with that name, added if missing; a random id when the list cannot be read.</summary>
+    private async Task<Guid> CategoryIdAsync(Guid householdId, Guid listId, string name)
+    {
+        var detail = await _client.GetAsync(ListUrl(householdId, listId));
+        if (!detail.IsSuccessStatusCode)
+        {
+            return Guid.NewGuid();
+        }
+
+        var existing = (await detail.Content.ReadFromJsonAsync<GroceryListDetailResponse>())!.Categories.FirstOrDefault(c => c.Name == name);
+        if (existing is not null)
+        {
+            return existing.Id;
+        }
+
+        var created = await _client.PostAsJsonAsync($"{ListUrl(householdId, listId)}/categories", new CreateGroceryCategoryRequest { Name = name });
+        return (await ApiClientExtensions.ReadCreatedAsync<GroceryCategoryResponse>(created)).Id;
+    }
 }

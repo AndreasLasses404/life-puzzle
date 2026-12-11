@@ -24,23 +24,23 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                 UPDATE "GroceryItems" g
                 SET "Position" = r.rn - 1
                 FROM (
-                    SELECT "Id", ROW_NUMBER() OVER (PARTITION BY "GroceryListId", "Category" ORDER BY "CreatedAtUtc", "Id") AS rn
+                    SELECT "Id", ROW_NUMBER() OVER (PARTITION BY "GroceryListId", "CategoryId" ORDER BY "CreatedAtUtc", "Id") AS rn
                     FROM "GroceryItems"
                 ) r
                 WHERE g."Id" = r."Id";
                 """);
 
             migrationBuilder.CreateIndex(
-                name: "IX_GroceryItems_GroceryListId_Category_Position",
+                name: "IX_GroceryItems_GroceryListId_CategoryId_Position",
                 table: "GroceryItems",
-                columns: new[] { "GroceryListId", "Category", "Position" });
+                columns: new[] { "GroceryListId", "CategoryId", "Position" });
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropIndex(
-                name: "IX_GroceryItems_GroceryListId_Category_Position",
+                name: "IX_GroceryItems_GroceryListId_CategoryId_Position",
                 table: "GroceryItems");
 
             migrationBuilder.DropColumn(
