@@ -21,7 +21,7 @@ public static class GroceryItemOrdering
         IEnumerable<GroceryItem> targetGroup,
         IEnumerable<GroceryItem> sourceGroup)
     {
-        var sourceCategory = item.Category;
+        var sourceCategoryId = item.CategoryId;
 
         var target = InOrder(targetGroup, item);
         var index = Math.Clamp(position, 0, target.Count);
@@ -29,7 +29,7 @@ public static class GroceryItemOrdering
         item.MoveTo(targetCategory, index);
         Renumber(target);
 
-        if (sourceCategory == targetCategory)
+        if (sourceCategoryId == targetCategory?.Id)
         {
             return target;
         }

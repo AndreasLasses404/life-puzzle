@@ -22,6 +22,12 @@ public interface IHouseholdClient
 
     Task GroceryItemDeleted(GroceryItemDeletedEvent deleted);
 
+    Task GroceryCategoryCreated(GroceryCategoryResponse category);
+
+    Task GroceryCategoryDeleted(GroceryCategoryDeletedEvent deleted);
+
+    Task GroceryCategoriesReordered(GroceryCategoriesReorderedEvent reordered);
+
     /// <summary>Items were moved: carries the full items of the affected categories in their new order.</summary>
     Task GroceryItemsReordered(GroceryItemsReorderedEvent reordered);
 

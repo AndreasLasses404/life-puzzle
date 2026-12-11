@@ -13,11 +13,14 @@ public interface IGroceryItemRepository
     /// <summary>All items on the list, ordered by position, then oldest first, then id, untracked.</summary>
     Task<IReadOnlyList<GroceryItem>> GetByListAsync(Guid groceryListId, CancellationToken cancellationToken);
 
-    /// <summary>The tracked items of one (list, category) group in position order; a null category is the uncategorised group.</summary>
-    Task<IReadOnlyList<GroceryItem>> GetGroupAsync(Guid groceryListId, GroceryCategory? category, CancellationToken cancellationToken);
+    /// <summary>
+    /// The tracked items of one (list, category) group in position order, with their categories loaded; a null
+    /// category id is the uncategorised group.
+    /// </summary>
+    Task<IReadOnlyList<GroceryItem>> GetGroupAsync(Guid groceryListId, Guid? categoryId, CancellationToken cancellationToken);
 
     /// <summary>One more than the highest position in the (list, category) group, or 0 if the group is empty.</summary>
-    Task<int> GetNextPositionAsync(Guid groceryListId, GroceryCategory? category, CancellationToken cancellationToken);
+    Task<int> GetNextPositionAsync(Guid groceryListId, Guid? categoryId, CancellationToken cancellationToken);
 
     Task<int> CountAsync(Guid groceryListId, CancellationToken cancellationToken);
 

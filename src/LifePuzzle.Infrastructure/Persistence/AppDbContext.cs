@@ -37,6 +37,8 @@ public sealed class AppDbContext : DbContext
 
     public DbSet<GroceryItem> GroceryItems => Set<GroceryItem>();
 
+    public DbSet<GroceryCategory> GroceryCategories => Set<GroceryCategory>();
+
     public DbSet<PantryItem> PantryItems => Set<PantryItem>();
 
     public DbSet<ScheduleEvent> ScheduleEvents => Set<ScheduleEvent>();
@@ -72,10 +74,14 @@ public sealed class AppDbContext : DbContext
         }
     }
 
-    // Lost races: a unique index was hit, or a row changed/disappeared since it was read.
+    // Lost races: a unique index was hit, a row changed/disappeared since it was read, or a row it points to
+    // (or that points to it) was deleted/added concurrently, which Postgres reports as a foreign key violation.
     private static bool IsConflict(DbUpdateException exception) =>
         exception is DbUpdateConcurrencyException
-        || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation };
+        || exception.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation,
+        };
 
     private static PersistenceConflictException ToConflict(DbUpdateException exception) =>
         new("The change conflicts with a concurrent change.", exception);

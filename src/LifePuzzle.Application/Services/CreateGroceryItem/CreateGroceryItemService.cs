@@ -1,5 +1,6 @@
 using LifePuzzle.Application.Common;
 using LifePuzzle.Application.Common.Errors;
+using LifePuzzle.Application.Common.Exceptions;
 using LifePuzzle.Application.Mapping;
 using LifePuzzle.Application.Realtime;
 using LifePuzzle.Application.Repositories;
@@ -12,6 +13,7 @@ namespace LifePuzzle.Application.Services.CreateGroceryItem;
 public sealed class CreateGroceryItemService(
     IGroceryListRepository listRepository,
     IGroceryItemRepository itemRepository,
+    IGroceryCategoryRepository categoryRepository,
     IPantryItemRepository pantryRepository,
     IGroceryListNotifier notifier)
     : ICreateGroceryItemService
@@ -40,11 +42,31 @@ public sealed class CreateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(link.Error!);
         }
 
-        var category = GroceryListMapping.ParseCategory(request.Body.Category);
-        var position = await itemRepository.GetNextPositionAsync(list.Id, category, cancellationToken);
-        var item = GroceryItem.Create(list.Id, request.Body.Name, request.Body.Quantity, category, link.Value, position);
+        // An unknown category name adds a category, saved together with the item or not at all.
+        var category = await categoryRepository.ResolveCategoryAsync(list.Id, request.Body.Category, cancellationToken);
+        if (category.IsFailure)
+        {
+            return Result.Failure<GroceryItemResponse>(category.Error!);
+        }
+
+        // A new item goes to the end of its category's group.
+        var position = await itemRepository.GetNextPositionAsync(list.Id, category.Value.Category?.Id, cancellationToken);
+        var item = GroceryItem.Create(list.Id, request.Body.Name, request.Body.Quantity, category.Value.Category, link.Value, position);
         itemRepository.Add(item);
-        await itemRepository.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await itemRepository.SaveChangesAsync(cancellationToken);
+        }
+        catch (PersistenceConflictException)
+        {
+            // Another request created the same category name, or deleted the category this item links to.
+            return Result.Failure<GroceryItemResponse>(GroceryListErrors.CategoryConflict());
+        }
+
+        if (category.Value is { Created: true, Category: { } created })
+        {
+            await notifier.GroceryCategoryCreatedAsync(list.HouseholdId, created.ToResponse());
+        }
 
         var response = item.ToResponse();
         await notifier.GroceryItemCreatedAsync(list.HouseholdId, response);

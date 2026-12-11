@@ -42,7 +42,7 @@ public sealed class ImportLowStockItemsService(
         }
 
         // Imported items are uncategorised, so they go consecutively at the end of that group.
-        var firstPosition = await itemRepository.GetNextPositionAsync(list.Id, category: null, cancellationToken);
+        var firstPosition = await itemRepository.GetNextPositionAsync(list.Id, categoryId: null, cancellationToken);
         var added = missing
             .Select((p, index) => GroceryItem.Create(
                 list.Id,

@@ -7,7 +7,7 @@ namespace LifePuzzle.Infrastructure.Persistence.Repositories;
 public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItemRepository
 {
     public Task<GroceryItem?> GetAsync(Guid groceryListId, Guid groceryItemId, CancellationToken cancellationToken) =>
-        dbContext.GroceryItems.SingleOrDefaultAsync(i => i.GroceryListId == groceryListId && i.Id == groceryItemId, cancellationToken);
+        dbContext.GroceryItems.Include(i => i.Category).SingleOrDefaultAsync(i => i.GroceryListId == groceryListId && i.Id == groceryItemId, cancellationToken);
 
     public async Task<(IReadOnlyList<GroceryItem> Items, int TotalCount)> GetPagedAsync(Guid groceryListId, int skip, int take, CancellationToken cancellationToken)
     {
@@ -22,18 +22,19 @@ public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItem
     public async Task<IReadOnlyList<GroceryItem>> GetByListAsync(Guid groceryListId, CancellationToken cancellationToken) =>
         await OrderedItems(groceryListId).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<GroceryItem>> GetGroupAsync(Guid groceryListId, GroceryCategory? category, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<GroceryItem>> GetGroupAsync(Guid groceryListId, Guid? categoryId, CancellationToken cancellationToken) =>
         await dbContext.GroceryItems
-            .Where(i => i.GroceryListId == groceryListId && i.Category == category)
+            .Include(i => i.Category)
+            .Where(i => i.GroceryListId == groceryListId && i.CategoryId == categoryId)
             .OrderBy(i => i.Position)
             .ThenBy(i => i.CreatedAtUtc)
             .ThenBy(i => i.Id)
             .ToListAsync(cancellationToken);
 
-    public async Task<int> GetNextPositionAsync(Guid groceryListId, GroceryCategory? category, CancellationToken cancellationToken)
+    public async Task<int> GetNextPositionAsync(Guid groceryListId, Guid? categoryId, CancellationToken cancellationToken)
     {
         var highest = await dbContext.GroceryItems.AsNoTracking()
-            .Where(i => i.GroceryListId == groceryListId && i.Category == category)
+            .Where(i => i.GroceryListId == groceryListId && i.CategoryId == categoryId)
             .MaxAsync(i => (int?)i.Position, cancellationToken);
 
         return highest is null ? 0 : highest.Value + 1;
@@ -68,6 +69,7 @@ public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItem
 
     private IOrderedQueryable<GroceryItem> OrderedItems(Guid groceryListId) =>
         dbContext.GroceryItems.AsNoTracking()
+            .Include(i => i.Category)
             .Where(i => i.GroceryListId == groceryListId)
             .OrderBy(i => i.Position)
             .ThenBy(i => i.CreatedAtUtc)

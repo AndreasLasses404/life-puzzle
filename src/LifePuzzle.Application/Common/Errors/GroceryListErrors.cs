@@ -29,4 +29,31 @@ public static class GroceryListErrors
 
     public static Error Full() =>
         Error.Conflict("GroceryList.Full", $"A grocery list can hold at most {GroceryList.MaxItems} items.");
+
+    public static Error CategoryNotFound(Guid categoryId) =>
+        Error.NotFound("GroceryCategory.NotFound", $"No grocery category was found with id '{categoryId}'.");
+
+    public static Error InvalidCategoryName() =>
+        Error.Validation(
+            "GroceryCategory.InvalidName",
+            $"A category name is required and cannot exceed {GroceryCategory.MaxNameLength} characters.");
+
+    public static Error CategoryAlreadyExists(string name) =>
+        Error.Conflict("GroceryCategory.AlreadyExists", $"The list already has a category named '{name}'.");
+
+    public static Error CategoriesFull() =>
+        Error.Conflict("GroceryCategory.Full", $"A grocery list can hold at most {GroceryCategory.MaxPerList} categories.");
+
+    public static Error CategoryNotEmpty(Guid categoryId) =>
+        Error.Conflict("GroceryCategory.NotEmpty", $"The category '{categoryId}' still has items; move or delete them first.");
+
+    public static Error CategoryOrderMismatch() =>
+        Error.Conflict(
+            "GroceryCategory.OrderMismatch",
+            "The category ids must be exactly the list's current categories, each once. Reload and try again.");
+
+    public static Error CategoryConflict() =>
+        Error.Conflict(
+            "GroceryCategory.Conflict",
+            "The list's categories changed at the same time. Nothing was saved; reload and try again.");
 }

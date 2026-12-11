@@ -48,6 +48,8 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
         var household = await _owner.CreateHouseholdAsync();
         var list = await _owner.CreateGroceryListAsync(household.Id);
         var listUrl = $"/api/households/{household.Id}/grocery-lists/{list.Id}";
+        var dairy = await ApiClientExtensions.ReadCreatedAsync<GroceryCategoryResponse>(
+            await _owner.PostAsJsonAsync($"{listUrl}/categories", new CreateGroceryCategoryRequest { Name = "Dairy" }));
         var milk = await CreateItemAsync(listUrl, "Milk", "Dairy");
         await CreateItemAsync(listUrl, "Cheese", "Dairy");
         await _owner.InviteAsync(household.Id, TestUser.Wife.Email);
@@ -59,7 +61,7 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
 
         var response = await _owner.PutAsJsonAsync(
             $"{listUrl}/items/{milk.Id}/position",
-            new MoveGroceryItemRequest { Category = "Dairy", Position = 1 });
+            new MoveGroceryItemRequest { CategoryId = dairy.Id, Position = 1 });
 
         var body = await ApiClientExtensions.ReadOkAsync<GroceryItemsReorderedEvent>(response);
         var pushed = await reordered.WaitAsync(Timeout);
@@ -67,6 +69,37 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Equal(["Cheese", "Milk"], pushed.Items.Select(i => i.Name));
         Assert.Equal([0, 1], pushed.Items.Select(i => i.Position));
         Assert.Equal(body.Items, pushed.Items);
+    }
+
+    [Fact]
+    public async Task Member_ReceivesCategoryChanges_IncludingTheOneAnItemCreates()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var list = await _owner.CreateGroceryListAsync(household.Id);
+        await using var connection = await ConnectAsync(TestUser.Owner);
+        var created = Receive<GroceryCategoryResponse>(connection, "GroceryCategoryCreated");
+        var reordered = Receive<GroceryCategoriesReorderedEvent>(connection, "GroceryCategoriesReordered");
+        var deleted = Receive<GroceryCategoryDeletedEvent>(connection, "GroceryCategoryDeleted");
+        await connection.InvokeAsync("JoinHousehold", household.Id);
+        var url = $"/api/households/{household.Id}/grocery-lists/{list.Id}";
+
+        var dairy = await ApiClientExtensions.ReadCreatedAsync<GroceryCategoryResponse>(
+            await _owner.PostAsJsonAsync($"{url}/categories", new CreateGroceryCategoryRequest { Name = "Dairy" }));
+        Assert.Equal(dairy, await created.WaitAsync(Timeout));
+
+        // The category an item creates is announced like one added directly.
+        created = Receive<GroceryCategoryResponse>(connection, "GroceryCategoryCreated");
+        await _owner.PostAsJsonAsync($"{url}/items", new CreateGroceryItemRequest { Name = "Bread", Category = "Bakery" });
+        var bakery = await created.WaitAsync(Timeout);
+        Assert.Equal(("Bakery", 1, list.Id), (bakery.Name, bakery.Position, bakery.GroceryListId));
+
+        await _owner.PutAsJsonAsync($"{url}/categories/order", new ReorderGroceryCategoriesRequest { CategoryIds = [bakery.Id, dairy.Id] });
+        var order = await reordered.WaitAsync(Timeout);
+        Assert.Equal((household.Id, list.Id), (order.HouseholdId, order.GroceryListId));
+        Assert.Equal([bakery.Id, dairy.Id], order.Categories.Select(c => c.Id));
+
+        await _owner.DeleteAsync($"{url}/categories/{dairy.Id}");
+        Assert.Equal(new GroceryCategoryDeletedEvent(household.Id, list.Id, dairy.Id), await deleted.WaitAsync(Timeout));
     }
 
     [Fact]
