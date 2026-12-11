@@ -9,12 +9,14 @@ using LifePuzzle.Domain.GroceryLists;
 namespace LifePuzzle.Application.Services.CreateGroceryList;
 
 /// <summary>
-/// Creates a grocery list, empty or as a copy of another list of the same household. A copy carries every item
-/// (name, category, quantity, pantry link) unticked and in the source order; the shopper is not copied and the
-/// source is left untouched. The list and its items are saved together.
+/// Creates a grocery list, empty or as a copy of another list of the same household. A copy gets its own copy of
+/// every source category (same names and order) and every item (name, category, quantity, pantry link) unticked and
+/// in the source order; the shopper is not copied and the source is left untouched. The list, its categories and its
+/// items are saved together.
 /// </summary>
 public sealed class CreateGroceryListService(
     IGroceryListRepository listRepository,
+    IGroceryCategoryRepository categoryRepository,
     IGroceryItemRepository itemRepository,
     IGroceryListNotifier notifier)
     : ICreateGroceryListService
@@ -24,6 +26,7 @@ public sealed class CreateGroceryListService(
         // The name is validated first, so a bad name keeps failing the same way whether or not a source is given.
         var list = GroceryList.Create(request.HouseholdId, request.Body.Name);
 
+        var categoryCopies = new List<GroceryCategory>();
         var copies = new List<GroceryItem>();
         if (request.Body.CopyFromListId is { } sourceId)
         {
@@ -31,6 +34,15 @@ public sealed class CreateGroceryListService(
             if (source is null)
             {
                 return Result.Failure<GroceryListResponse>(GroceryListErrors.CopySourceNotFound(sourceId));
+            }
+
+            var sourceCategories = await categoryRepository.GetByListReadOnlyAsync(source.Id, cancellationToken);
+            var categoryMap = new Dictionary<Guid, GroceryCategory>();
+            foreach (var category in sourceCategories)
+            {
+                var categoryCopy = GroceryCategory.Create(list.Id, category.Name, category.Position);
+                categoryCopies.Add(categoryCopy);
+                categoryMap[category.Id] = categoryCopy;
             }
 
             var sourceItems = await itemRepository.GetByListAsync(source.Id, cancellationToken);
@@ -50,18 +62,24 @@ public sealed class CreateGroceryListService(
                     list.Id,
                     item.Name,
                     item.Quantity,
-                    item.Category,
+                    item.CategoryId is { } categoryId ? categoryMap[categoryId] : null,
                     link));
             }
         }
 
         listRepository.Add(list);
+        categoryCopies.ForEach(categoryRepository.Add);
         copies.ForEach(itemRepository.Add);
-        // Both repositories share the request's unit of work: the list and its items are saved together.
+        // The repositories share the request's unit of work: the list, its categories and its items are saved together.
         await listRepository.SaveChangesAsync(cancellationToken);
 
         var response = list.ToResponse();
         await notifier.GroceryListCreatedAsync(response);
+        foreach (var categoryCopy in categoryCopies)
+        {
+            await notifier.GroceryCategoryCreatedAsync(list.HouseholdId, categoryCopy.ToResponse());
+        }
+
         foreach (var copy in copies)
         {
             await notifier.GroceryItemCreatedAsync(list.HouseholdId, copy.ToResponse());
