@@ -11,6 +11,7 @@ namespace LifePuzzle.Application.Services.SetGroceryListShopper;
 public sealed class SetGroceryListShopperService(
     IGroceryListRepository listRepository,
     IMemberRepository memberRepository,
+    IGroceryItemRepository itemRepository,
     IGroceryListNotifier notifier)
     : ISetGroceryListShopperService
 {
@@ -36,7 +37,7 @@ public sealed class SetGroceryListShopperService(
         list.SetShopper(request.Body.MemberId);
         await listRepository.SaveChangesAsync(cancellationToken);
 
-        var response = list.ToResponse();
+        var response = list.ToResponse(await itemRepository.GetCountsAsync(list.Id, cancellationToken));
         await notifier.GroceryListUpdatedAsync(response);
         return response;
     }

@@ -7,7 +7,10 @@ using LifePuzzle.Contracts.GroceryLists;
 
 namespace LifePuzzle.Application.Services.UpdateGroceryList;
 
-public sealed class UpdateGroceryListService(IGroceryListRepository listRepository, IGroceryListNotifier notifier)
+public sealed class UpdateGroceryListService(
+    IGroceryListRepository listRepository,
+    IGroceryItemRepository itemRepository,
+    IGroceryListNotifier notifier)
     : IUpdateGroceryListService
 {
     public async Task<Result<GroceryListResponse>> ExecuteAsync(UpdateGroceryListCommand request, CancellationToken cancellationToken)
@@ -21,7 +24,7 @@ public sealed class UpdateGroceryListService(IGroceryListRepository listReposito
         list.Rename(request.Body.Name);
         await listRepository.SaveChangesAsync(cancellationToken);
 
-        var response = list.ToResponse();
+        var response = list.ToResponse(await itemRepository.GetCountsAsync(list.Id, cancellationToken));
         await notifier.GroceryListUpdatedAsync(response);
         return response;
     }

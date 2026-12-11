@@ -43,6 +43,22 @@ public sealed class GroceryItemRepository(AppDbContext dbContext) : IGroceryItem
     public Task<int> CountAsync(Guid groceryListId, CancellationToken cancellationToken) =>
         dbContext.GroceryItems.CountAsync(i => i.GroceryListId == groceryListId, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, GroceryItemCounts>> GetCountsAsync(
+        IReadOnlyCollection<Guid> groceryListIds,
+        CancellationToken cancellationToken)
+    {
+        if (groceryListIds.Count == 0)
+        {
+            return new Dictionary<Guid, GroceryItemCounts>();
+        }
+
+        return await dbContext.GroceryItems.AsNoTracking()
+            .Where(i => groceryListIds.Contains(i.GroceryListId))
+            .GroupBy(i => i.GroceryListId)
+            .Select(g => new { ListId = g.Key, Total = g.Count(), Checked = g.Count(i => i.IsChecked) })
+            .ToDictionaryAsync(c => c.ListId, c => new GroceryItemCounts(c.Total, c.Checked), cancellationToken);
+    }
+
     public async Task<IReadOnlyList<GroceryItem>> GetCheckedAsync(Guid groceryListId, CancellationToken cancellationToken) =>
         await dbContext.GroceryItems
             .Where(i => i.GroceryListId == groceryListId && i.IsChecked)

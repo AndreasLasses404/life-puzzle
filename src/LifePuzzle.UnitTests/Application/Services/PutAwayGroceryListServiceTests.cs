@@ -33,6 +33,10 @@ public class PutAwayGroceryListServiceTests
         _list = GroceryList.Create(_householdId, "Weekly");
         _milk = PantryItem.Create(_householdId, "Milk", 1m, "l", null, null, null, 1m);
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
+        // Read after the save, so these are the counts left once the ticked items are gone.
+        _itemRepository
+            .Setup(r => r.GetCountsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, GroceryItemCounts> { [_list.Id] = new(2, 0) });
         // Like the real repository, unknown or no ids yield an empty list (loose Moq would return null).
         _pantryRepository
             .Setup(r => r.GetManyAsync(_householdId, It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
@@ -120,7 +124,7 @@ public class PutAwayGroceryListServiceTests
         Assert.True(result.IsSuccess);
         Assert.Null(shopperAtSave);
         Assert.Null(_list.ShopperMemberId);
-        _groceryNotifier.Verify(n => n.GroceryListUpdatedAsync(It.Is<LifePuzzle.Contracts.GroceryLists.GroceryListResponse>(l => l.Id == _list.Id && l.ShopperMemberId == null)), Times.Once);
+        _groceryNotifier.Verify(n => n.GroceryListUpdatedAsync(It.Is<LifePuzzle.Contracts.GroceryLists.GroceryListResponse>(l => l.Id == _list.Id && l.ShopperMemberId == null && l.ItemCount == 2 && l.CheckedItemCount == 0)), Times.Once);
     }
 
     [Fact]

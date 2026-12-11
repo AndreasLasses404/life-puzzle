@@ -9,7 +9,8 @@ using LifePuzzle.Domain.GroceryLists;
 
 namespace LifePuzzle.Application.Queries.GetGroceryLists;
 
-public sealed class GetGroceryListsQuery(IGroceryListRepository listRepository) : IGetGroceryListsQuery
+public sealed class GetGroceryListsQuery(IGroceryListRepository listRepository, IGroceryItemRepository itemRepository)
+    : IGetGroceryListsQuery
 {
     public async Task<Result<PagedResponse<GroceryListResponse>>> ExecuteAsync(GetGroceryListsRequest request, CancellationToken cancellationToken)
     {
@@ -30,6 +31,7 @@ public sealed class GetGroceryListsQuery(IGroceryListRepository listRepository) 
             request.Paging.SkipCount,
             request.Paging.NormalizedPageSize,
             cancellationToken);
-        return page.ToPagedResponse(request.Paging, GroceryListMapping.ToResponse);
+        var counts = await itemRepository.GetCountsAsync(page.Items.Select(l => l.Id).ToList(), cancellationToken);
+        return page.ToPagedResponse(request.Paging, list => list.ToResponse(counts.GetValueOrDefault(list.Id, GroceryItemCounts.None)));
     }
 }
