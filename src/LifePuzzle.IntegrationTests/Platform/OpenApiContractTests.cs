@@ -236,6 +236,30 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
     }
 
     [Fact]
+    public async Task SwaggerDocument_GroceryCategoryPaths_Exist()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+        var paths = document.GetProperty("paths");
+        const string categories = "/api/households/{householdId}/grocery-lists/{groceryListId}/categories";
+
+        Assert.True(paths.GetProperty(categories).TryGetProperty("post", out _));
+        Assert.True(paths.GetProperty(categories + "/order").TryGetProperty("put", out _));
+        var byId = paths.GetProperty(categories + "/{categoryId}");
+        Assert.True(byId.TryGetProperty("get", out _));
+        Assert.True(byId.TryGetProperty("delete", out _));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_GroceryListDetail_RequiresCategories()
+    {
+        var schema = await GetSchemaAsync("GroceryListDetailResponse");
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("categories", required);
+        Assert.Equal("array", schema.GetProperty("properties").GetProperty("categories").GetProperty("type").GetString());
+    }
+
+    [Fact]
     public async Task SwaggerDocument_GroceryListShopperPath_HasAPutOperation()
     {
         var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");

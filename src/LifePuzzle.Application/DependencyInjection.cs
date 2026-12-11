@@ -1,4 +1,5 @@
 using LifePuzzle.Application.Common;
+using LifePuzzle.Application.Queries.GetGroceryCategoryById;
 using LifePuzzle.Application.Queries.GetGroceryItemById;
 using LifePuzzle.Application.Queries.GetGroceryItems;
 using LifePuzzle.Application.Queries.GetGroceryListById;
@@ -26,7 +27,10 @@ using LifePuzzle.Application.Services.DeleteScheduleEvent;
 using LifePuzzle.Application.Services.UpdateScheduleEvent;
 using LifePuzzle.Application.Services.AcceptInvitation;
 using LifePuzzle.Application.Services.AdjustPantryItem;
+using LifePuzzle.Application.Services.CreateGroceryCategory;
 using LifePuzzle.Application.Services.CreateGroceryItem;
+using LifePuzzle.Application.Services.DeleteGroceryCategory;
+using LifePuzzle.Application.Services.ReorderGroceryCategories;
 using LifePuzzle.Application.Services.CreateGroceryList;
 using LifePuzzle.Application.Services.CreateHousehold;
 using LifePuzzle.Application.Services.CreateInvitation;
@@ -117,6 +121,10 @@ public static class DependencyInjection
         services.AddScoped<ICreateGroceryItemService, CreateGroceryItemService>();
         services.AddScoped<IUpdateGroceryItemService, UpdateGroceryItemService>();
         services.AddScoped<IDeleteGroceryItemService, DeleteGroceryItemService>();
+        services.AddScoped<IGetGroceryCategoryByIdQuery, GetGroceryCategoryByIdQuery>();
+        services.AddScoped<ICreateGroceryCategoryService, CreateGroceryCategoryService>();
+        services.AddScoped<IDeleteGroceryCategoryService, DeleteGroceryCategoryService>();
+        services.AddScoped<IReorderGroceryCategoriesService, ReorderGroceryCategoriesService>();
         services.AddScoped<IImportLowStockItemsService, ImportLowStockItemsService>();
         services.AddScoped<IPutAwayGroceryListService, PutAwayGroceryListService>();
 

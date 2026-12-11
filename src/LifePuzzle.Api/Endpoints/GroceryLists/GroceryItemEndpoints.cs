@@ -40,7 +40,8 @@ public sealed class GroceryItemEndpoints : IEndpoint
             .WithName("UpdateGroceryItem")
             .Produces<GroceryItemResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
 
         group.MapDelete("/{groceryItemId:guid}", DeleteGroceryItemAsync)
             .WithName("DeleteGroceryItem")
