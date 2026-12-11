@@ -74,6 +74,7 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
     [Theory]
     [InlineData("MonthResponse")]
     [InlineData("MonthDetailResponse")]
+    [InlineData("MonthListItemResponse")]
     public async Task SwaggerDocument_MonthStatusFields_AreDocumented(string schemaName)
     {
         var month = await GetSchemaAsync(schemaName);
@@ -86,6 +87,16 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(IsNullable(properties.GetProperty("settledAtUtc")));
         Assert.DoesNotContain("copiedFromMonthId", required);
         Assert.True(IsNullable(properties.GetProperty("copiedFromMonthId")));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_MonthListItemSettlement_IsRequiredAndNotNullable()
+    {
+        var item = await GetSchemaAsync("MonthListItemResponse");
+
+        var required = item.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("settlement", required);
+        Assert.False(IsNullable(item.GetProperty("properties").GetProperty("settlement")));
     }
 
     [Fact]
@@ -268,6 +279,37 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(paths
             .GetProperty("/api/households/{householdId}/grocery-lists/{groceryListId}/shopper")
             .TryGetProperty("put", out _));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_GroceryItemPosition_IsRequiredAndNotNullable()
+    {
+        var schema = await GetSchemaAsync("GroceryItemResponse");
+
+        var required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("position", required);
+        Assert.False(IsNullable(schema.GetProperty("properties").GetProperty("position")));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_MoveGroceryItem_HasAPutOperationWithRequestAndEventSchemas()
+    {
+        var document = await _client.GetFromJsonAsync<JsonElement>("/swagger/v1/swagger.json");
+        var operation = document.GetProperty("paths")
+            .GetProperty("/api/households/{householdId}/grocery-lists/{groceryListId}/items/{groceryItemId}/position")
+            .GetProperty("put");
+        var request = await GetSchemaAsync("MoveGroceryItemRequest");
+        var reordered = await GetSchemaAsync("GroceryItemsReorderedEvent");
+
+        Assert.Equal("MoveGroceryItem", operation.GetProperty("operationId").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(operation.GetProperty("summary").GetString()));
+        Assert.False(HasRequired(request, "categoryId"));
+        Assert.True(IsNullable(request.GetProperty("properties").GetProperty("categoryId")));
+        Assert.Equal(0, request.GetProperty("properties").GetProperty("position").GetProperty("minimum").GetInt32());
+        var required = reordered.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("householdId", required);
+        Assert.Contains("groceryListId", required);
+        Assert.Contains("items", required);
     }
 
     private async Task<JsonElement> GetSchemaAsync(string name)

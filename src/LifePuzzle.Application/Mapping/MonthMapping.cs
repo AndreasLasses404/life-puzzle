@@ -21,6 +21,21 @@ public static class MonthMapping
             month.CreatedAtUtc,
             month.UpdatedAtUtc);
 
+    public static MonthListItemResponse ToListItemResponse(this Month month, SettlementResponse settlement) =>
+        new(
+            month.Id,
+            month.HouseholdId,
+            month.Year,
+            month.MonthNumber,
+            month.FoodBudget,
+            month.ParticipantIds.ToList(),
+            month.Status.ToString(),
+            month.SettledAtUtc,
+            month.CopiedFromMonthId,
+            month.CreatedAtUtc,
+            month.UpdatedAtUtc,
+            settlement);
+
     public static MonthDetailResponse ToDetailResponse(
         this Month month,
         IReadOnlyList<MonthEntryResponse> incomes,

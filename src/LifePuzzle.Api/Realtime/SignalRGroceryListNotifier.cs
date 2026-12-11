@@ -31,4 +31,7 @@ public sealed class SignalRGroceryListNotifier(HouseholdBroadcaster broadcaster)
 
     public Task GroceryCategoriesReorderedAsync(GroceryCategoriesReorderedEvent reordered) =>
         broadcaster.SendAsync(reordered.HouseholdId, nameof(IHouseholdClient.GroceryCategoriesReordered), client => client.GroceryCategoriesReordered(reordered));
+
+    public Task GroceryItemsReorderedAsync(GroceryItemsReorderedEvent reordered) =>
+        broadcaster.SendAsync(reordered.HouseholdId, nameof(IHouseholdClient.GroceryItemsReordered), client => client.GroceryItemsReordered(reordered));
 }

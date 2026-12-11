@@ -4,6 +4,6 @@ using LifePuzzle.Contracts.Months;
 
 namespace LifePuzzle.Application.Queries.GetMonths;
 
-public interface IGetMonthsQuery : IQuery<GetMonthsRequest, PagedResponse<MonthResponse>>
+public interface IGetMonthsQuery : IQuery<GetMonthsRequest, PagedResponse<MonthListItemResponse>>
 {
 }

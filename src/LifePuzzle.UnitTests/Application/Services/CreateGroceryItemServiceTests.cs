@@ -82,6 +82,29 @@ public class CreateGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_GroupHasItems_AppendsAtTheNextPositionOfTheTargetGroup()
+    {
+        var dairy = GroceryCategory.Create(_list.Id, "Dairy", 0);
+        SetCategories(dairy);
+        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, dairy.Id, It.IsAny<CancellationToken>())).ReturnsAsync(3);
+
+        var result = await _service.ExecuteAsync(WithCategory("Dairy"), CancellationToken.None);
+
+        Assert.Equal(3, result.Value.Position);
+        _itemRepository.Verify(r => r.Add(It.Is<GroceryItem>(i => i.Position == 3)), Times.Once);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UncategorisedItem_UsesTheNullCategoryGroup()
+    {
+        _itemRepository.Setup(r => r.GetNextPositionAsync(_list.Id, null, It.IsAny<CancellationToken>())).ReturnsAsync(5);
+
+        var result = await _service.ExecuteAsync(Command(_list.Id), CancellationToken.None);
+
+        Assert.Equal(5, result.Value.Position);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_ExistingCategoryDifferentCase_LinksToItWithStoredSpelling()
     {
         var dairy = GroceryCategory.Create(_list.Id, "Dairy", 0);

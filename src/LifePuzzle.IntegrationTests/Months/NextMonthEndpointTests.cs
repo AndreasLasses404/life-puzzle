@@ -160,7 +160,7 @@ public class NextMonthEndpointTests : IClassFixture<IntegrationTestWebAppFactory
         var response = await _client.CreateNextMonthAsync(household.Id);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var list = await _client.GetFromJsonAsync<PagedResponse<MonthResponse>>($"/api/households/{household.Id}/months");
+        var list = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"/api/households/{household.Id}/months");
         Assert.Single(list!.Items);
     }
 
@@ -213,7 +213,7 @@ public class NextMonthEndpointTests : IClassFixture<IntegrationTestWebAppFactory
             $"Unexpected {(int)r.StatusCode}"));
         var created = responses.Count(r => r.StatusCode == HttpStatusCode.Created);
         Assert.True(created >= 1);
-        var list = await _client.GetFromJsonAsync<PagedResponse<MonthResponse>>($"/api/households/{household.Id}/months");
+        var list = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"/api/households/{household.Id}/months");
         Assert.Equal(1 + created, list!.TotalCount);
     }
 

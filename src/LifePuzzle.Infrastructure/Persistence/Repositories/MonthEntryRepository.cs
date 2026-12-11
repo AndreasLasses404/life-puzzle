@@ -31,6 +31,13 @@ public sealed class MonthEntryRepository(AppDbContext dbContext) : IMonthEntryRe
             .ThenBy(e => e.Id)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<MonthEntry>> GetByMonthsAsync(IReadOnlyCollection<Guid> monthIds, CancellationToken cancellationToken) =>
+        await dbContext.MonthEntries.AsNoTracking()
+            .Where(e => monthIds.Contains(e.MonthId))
+            .OrderBy(e => e.CreatedAtUtc)
+            .ThenBy(e => e.Id)
+            .ToListAsync(cancellationToken);
+
     public async Task<IReadOnlySet<Guid>> GetMemberIdsWithEntriesAsync(Guid monthId, CancellationToken cancellationToken)
     {
         var ids = await dbContext.MonthEntries.AsNoTracking()

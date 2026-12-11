@@ -72,6 +72,35 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
     }
 
     [Fact]
+    public async Task Member_ReceivesItemMovesMadeByAnotherMember()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var list = await _owner.CreateGroceryListAsync(household.Id);
+        var listUrl = $"/api/households/{household.Id}/grocery-lists/{list.Id}";
+        var dairy = await ApiClientExtensions.ReadCreatedAsync<GroceryCategoryResponse>(
+            await _owner.PostAsJsonAsync($"{listUrl}/categories", new CreateGroceryCategoryRequest { Name = "Dairy" }));
+        var milk = await CreateItemAsync(listUrl, "Milk", "Dairy");
+        await CreateItemAsync(listUrl, "Cheese", "Dairy");
+        await _owner.InviteAsync(household.Id, TestUser.Wife.Email);
+        await _factory.CreateClientFor(TestUser.Wife).AcceptAllInvitationsAsync();
+
+        await using var wife = await ConnectAsync(TestUser.Wife);
+        var reordered = Receive<GroceryItemsReorderedEvent>(wife, "GroceryItemsReordered");
+        await wife.InvokeAsync("JoinHousehold", household.Id);
+
+        var response = await _owner.PutAsJsonAsync(
+            $"{listUrl}/items/{milk.Id}/position",
+            new MoveGroceryItemRequest { CategoryId = dairy.Id, Position = 1 });
+
+        var body = await ApiClientExtensions.ReadOkAsync<GroceryItemsReorderedEvent>(response);
+        var pushed = await reordered.WaitAsync(Timeout);
+        Assert.Equal((household.Id, list.Id), (pushed.HouseholdId, pushed.GroceryListId));
+        Assert.Equal(["Cheese", "Milk"], pushed.Items.Select(i => i.Name));
+        Assert.Equal([0, 1], pushed.Items.Select(i => i.Position));
+        Assert.Equal(body.Items, pushed.Items);
+    }
+
+    [Fact]
     public async Task Member_ReceivesCategoryChanges_IncludingTheOneAnItemCreates()
     {
         var household = await _owner.CreateHouseholdAsync();
@@ -186,6 +215,12 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
 
         await connection.StartAsync();
         return connection;
+    }
+
+    private async Task<GroceryItemResponse> CreateItemAsync(string listUrl, string name, string category)
+    {
+        var response = await _owner.PostAsJsonAsync($"{listUrl}/items", new CreateGroceryItemRequest { Name = name, Category = category });
+        return await ApiClientExtensions.ReadCreatedAsync<GroceryItemResponse>(response);
     }
 
     private static Task<T> Receive<T>(HubConnection connection, string eventName)

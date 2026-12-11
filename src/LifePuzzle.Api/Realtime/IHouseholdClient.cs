@@ -28,6 +28,9 @@ public interface IHouseholdClient
 
     Task GroceryCategoriesReordered(GroceryCategoriesReorderedEvent reordered);
 
+    /// <summary>Items were moved: carries the full items of the affected categories in their new order.</summary>
+    Task GroceryItemsReordered(GroceryItemsReorderedEvent reordered);
+
     Task PantryItemCreated(PantryItemResponse item);
 
     Task PantryItemUpdated(PantryItemResponse item);

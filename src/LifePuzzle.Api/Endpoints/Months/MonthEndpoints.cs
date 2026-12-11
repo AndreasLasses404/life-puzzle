@@ -25,7 +25,7 @@ public sealed class MonthEndpoints : IEndpoint
 
         group.MapGet("/", GetMonthsAsync)
             .WithName("GetMonths")
-            .Produces<PagedResponse<MonthResponse>>(StatusCodes.Status200OK)
+            .Produces<PagedResponse<MonthListItemResponse>>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapGet("/{monthId:guid}", GetMonthByIdAsync)

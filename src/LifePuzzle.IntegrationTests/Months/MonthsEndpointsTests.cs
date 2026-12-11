@@ -176,7 +176,7 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
         await _client.CreateMonthAsync(household.Id, 2026, 11, 0m);
         await _client.CreateMonthAsync(household.Id, 2026, 12, 0m);
 
-        var body = await _client.GetFromJsonAsync<PagedResponse<MonthResponse>>($"/api/households/{household.Id}/months");
+        var body = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"/api/households/{household.Id}/months");
 
         Assert.Equal(2, body!.TotalCount);
         Assert.Equal(12, body.Items[0].Month);
@@ -256,6 +256,93 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
 
         Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(url)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ListMonths_IncludesTheSameSettlementAsTheMonthDetail()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var a = await _client.CreateMemberAsync(household.Id, "A");
+        var b = await _client.CreateMemberAsync(household.Id, "B");
+        var c = await _client.CreateMemberAsync(household.Id, "C");
+        var november = await _client.CreateMonthAsync(household.Id, 2026, 11, 6000m, [a.Id, b.Id, c.Id]);
+        var december = await _client.CreateMonthAsync(household.Id, 2026, 12, 8000m, [a.Id, b.Id]);
+        await _client.CreateEntryAsync(household.Id, november.Id, "incomes", a.Id, "Salary", 40000m);
+        await _client.CreateEntryAsync(household.Id, november.Id, "expenses", a.Id, "Car", 4000m);
+        await _client.CreateEntryAsync(household.Id, november.Id, "incomes", b.Id, "Salary", 25000m);
+        await _client.CreateEntryAsync(household.Id, november.Id, "incomes", c.Id, "Salary", 10000m);
+        await _client.CreateEntryAsync(household.Id, december.Id, "incomes", a.Id, "Salary", 30000m);
+        await _client.CreateEntryAsync(household.Id, december.Id, "incomes", b.Id, "Salary", 20000m);
+
+        var list = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"/api/households/{household.Id}/months");
+
+        Assert.Equal([december.Id, november.Id], list!.Items.Select(m => m.Id));
+        foreach (var item in list.Items)
+        {
+            var detail = await _client.GetMonthDetailAsync(household.Id, item.Id);
+            AssertSameSettlement(detail.Settlement, item.Settlement);
+        }
+
+        var decemberItem = list.Items[0];
+        // Member order follows the month's participants, which the API does not sort; look members up by id.
+        var decemberA = decemberItem.Settlement.Members.Single(m => m.MemberId == a.Id);
+        Assert.Equal(4000m, decemberA.FoodAccountTransfer);
+        var transfer = Assert.Single(decemberItem.Settlement.Transfers);
+        Assert.Equal((a.Id, b.Id, 5000m), (transfer.FromMemberId, transfer.ToMemberId, transfer.Amount));
+        Assert.Equal("A", decemberA.Name);
+        Assert.Equal(3, list.Items[1].Settlement.Members.Count);
+    }
+
+    [Fact]
+    public async Task ListMonths_SettledMonth_StillIncludesItsSettlement()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var a = await _client.CreateMemberAsync(household.Id, "A");
+        var b = await _client.CreateMemberAsync(household.Id, "B");
+        var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 8000m, [a.Id, b.Id]);
+        await _client.CreateEntryAsync(household.Id, month.Id, "incomes", a.Id, "Salary", 30000m);
+        await _client.CreateEntryAsync(household.Id, month.Id, "incomes", b.Id, "Salary", 20000m);
+        await _client.SettleMonthAsync(household.Id, month.Id);
+
+        var list = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"/api/households/{household.Id}/months");
+
+        var item = Assert.Single(list!.Items);
+        Assert.Equal("Settled", item.Status);
+        Assert.Equal(2, item.Settlement.Members.Count);
+        Assert.Single(item.Settlement.Transfers);
+        AssertSameSettlement((await _client.GetMonthDetailAsync(household.Id, month.Id)).Settlement, item.Settlement);
+    }
+
+    [Fact]
+    public async Task ListMonths_PageSizeOne_ReturnsOnlyThatMonthsSettlement()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var a = await _client.CreateMemberAsync(household.Id, "A");
+        var b = await _client.CreateMemberAsync(household.Id, "B");
+        var november = await _client.CreateMonthAsync(household.Id, 2026, 11, 0m, [a.Id, b.Id]);
+        var december = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m, [a.Id, b.Id]);
+        await _client.CreateEntryAsync(household.Id, november.Id, "incomes", a.Id, "Salary", 1000m);
+        await _client.CreateEntryAsync(household.Id, december.Id, "incomes", a.Id, "Salary", 30000m);
+        await _client.CreateEntryAsync(household.Id, december.Id, "incomes", b.Id, "Salary", 20000m);
+        var url = $"/api/households/{household.Id}/months";
+
+        var first = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"{url}?page=1&pageSize=1");
+        var second = await _client.GetFromJsonAsync<PagedResponse<MonthListItemResponse>>($"{url}?page=2&pageSize=1");
+
+        Assert.Equal(2, first!.TotalCount);
+        var item = Assert.Single(first.Items);
+        Assert.Equal(december.Id, item.Id);
+        Assert.Equal(5000m, Assert.Single(item.Settlement.Transfers).Amount);
+        var older = Assert.Single(second!.Items);
+        Assert.Equal(november.Id, older.Id);
+        Assert.Equal(500m, Assert.Single(older.Settlement.Transfers).Amount);
+    }
+
+    private static void AssertSameSettlement(SettlementResponse expected, SettlementResponse actual)
+    {
+        Assert.Equal(expected.FoodSharePerMember, actual.FoodSharePerMember);
+        Assert.Equal(expected.Members, actual.Members);
+        Assert.Equal(expected.Transfers, actual.Transfers);
     }
 
     private Task<HttpResponseMessage> PostMonthAsync(Guid householdId, CreateMonthRequest request) =>
