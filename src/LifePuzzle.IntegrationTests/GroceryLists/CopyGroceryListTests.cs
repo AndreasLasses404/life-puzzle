@@ -61,7 +61,9 @@ public class CopyGroceryListTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Null(copyDetail.ShopperMemberId);
 
         Assert.Equal(sourceBefore.Items.Select(i => i.Name), copyDetail.Items.Select(i => i.Name));
-        Assert.Equal(names, copyDetail.Items.Select(i => i.Name));
+        // Items are ordered by position within their category; "Soap" is alone in "Household", the rest are uncategorised.
+        Assert.Equal(names.Where(n => n != "Soap"), copyDetail.Items.Where(i => i.Category is null).Select(i => i.Name));
+        Assert.Equal(sourceBefore.Items.Select(i => i.Position), copyDetail.Items.Select(i => i.Position));
         for (var i = 0; i < names.Length; i++)
         {
             var from = sourceBefore.Items[i];
@@ -78,7 +80,7 @@ public class CopyGroceryListTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Equal(3, sourceBefore.Items.Count(i => i.IsChecked));
         Assert.Equal(pantry.Id, copyDetail.Items[0].PantryItemId);
         Assert.Equal(2.5m, copyDetail.Items[0].PantryQuantity);
-        Assert.Equal("Household", copyDetail.Items[5].Category);
+        Assert.Equal(("Soap", 0), copyDetail.Items.Where(i => i.Category == "Household").Select(i => (i.Name, i.Position)).Single());
         Assert.Equal(sourceBefore.Categories.Select(c => (c.Name, c.Position)), copyDetail.Categories.Select(c => (c.Name, c.Position)));
         Assert.All(copyDetail.Categories, c => Assert.Equal(copy.Id, c.GroceryListId));
         Assert.DoesNotContain(copyDetail.Categories, c => sourceBefore.Categories.Any(s => s.Id == c.Id));

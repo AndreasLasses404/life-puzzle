@@ -41,8 +41,16 @@ public sealed class ImportLowStockItemsService(
             return Result.Failure<LowStockImportResponse>(GroceryListErrors.Full());
         }
 
+        // Imported items are uncategorised, so they go consecutively at the end of that group.
+        var firstPosition = await itemRepository.GetNextPositionAsync(list.Id, categoryId: null, cancellationToken);
         var added = missing
-            .Select(p => GroceryItem.Create(list.Id, p.Name, quantity: null, category: null, pantryLink: new PantryLink(p.Id, PantryLinkResolver.DefaultQuantity)))
+            .Select((p, index) => GroceryItem.Create(
+                list.Id,
+                p.Name,
+                quantity: null,
+                category: null,
+                pantryLink: new PantryLink(p.Id, PantryLinkResolver.DefaultQuantity),
+                position: firstPosition + index))
             .ToList();
         added.ForEach(itemRepository.Add);
         await itemRepository.SaveChangesAsync(cancellationToken);

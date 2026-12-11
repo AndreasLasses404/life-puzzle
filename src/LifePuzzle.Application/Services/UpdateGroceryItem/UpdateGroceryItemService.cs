@@ -49,7 +49,19 @@ public sealed class UpdateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(category.Error!);
         }
 
-        item.Update(request.Body.Name, request.Body.Quantity, request.Body.IsChecked, category.Value.Category, link.Value);
+        var target = category.Value.Category;
+        var categoryChanged = item.CategoryId != target?.Id;
+        var position = categoryChanged
+            ? await itemRepository.GetNextPositionAsync(list.Id, target?.Id, cancellationToken)
+            : item.Position;
+
+        item.Update(request.Body.Name, request.Body.Quantity, request.Body.IsChecked, target, link.Value);
+        if (categoryChanged)
+        {
+            // A new category puts the item at the end of it, like a newly created item.
+            item.MoveTo(target, position);
+        }
+
         try
         {
             await itemRepository.SaveChangesAsync(cancellationToken);

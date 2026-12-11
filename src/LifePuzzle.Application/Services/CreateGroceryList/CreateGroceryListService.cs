@@ -63,7 +63,8 @@ public sealed class CreateGroceryListService(
                     item.Name,
                     item.Quantity,
                     item.CategoryId is { } categoryId ? categoryMap[categoryId] : null,
-                    link));
+                    link,
+                    item.Position));
             }
         }
 

@@ -131,6 +131,9 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                         .HasPrecision(12, 3)
                         .HasColumnType("numeric(12,3)");
 
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Quantity")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)");
@@ -145,6 +148,8 @@ namespace LifePuzzle.Infrastructure.Persistence.Migrations
                     b.HasIndex("PantryItemId");
 
                     b.HasIndex("GroceryListId", "CreatedAtUtc");
+
+                    b.HasIndex("GroceryListId", "CategoryId", "Position");
 
                     b.ToTable("GroceryItems", (string)null);
                 });

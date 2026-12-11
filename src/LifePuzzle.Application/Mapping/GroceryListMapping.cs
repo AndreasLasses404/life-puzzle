@@ -34,6 +34,7 @@ public static class GroceryListMapping
             item.Quantity,
             item.IsChecked,
             item.Category?.Name,
+            item.Position,
             item.PantryItemId,
             item.PantryItemId is null ? null : item.PantryQuantity,
             item.CreatedAtUtc,
