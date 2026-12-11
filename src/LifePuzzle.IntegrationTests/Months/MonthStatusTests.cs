@@ -42,7 +42,7 @@ public class MonthStatusTests : IClassFixture<IntegrationTestWebAppFactory>
         var household = await _client.CreateHouseholdAsync();
         var month = await _client.CreateMonthAsync(household.Id, 2026, 12, 0m);
 
-        var list = await _client.GetFromJsonAsync<Contracts.Common.PagedResponse<MonthResponse>>($"/api/households/{household.Id}/months");
+        var list = await _client.GetFromJsonAsync<Contracts.Common.PagedResponse<MonthListItemResponse>>($"/api/households/{household.Id}/months");
 
         Assert.Equal("New", Assert.Single(list!.Items, m => m.Id == month.Id).Status);
     }
