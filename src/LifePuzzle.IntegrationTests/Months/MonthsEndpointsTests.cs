@@ -284,10 +284,12 @@ public class MonthsEndpointsTests : IClassFixture<IntegrationTestWebAppFactory>
         }
 
         var decemberItem = list.Items[0];
-        Assert.Equal(4000m, decemberItem.Settlement.Members[0].FoodAccountTransfer);
+        // Member order follows the month's participants, which the API does not sort; look members up by id.
+        var decemberA = decemberItem.Settlement.Members.Single(m => m.MemberId == a.Id);
+        Assert.Equal(4000m, decemberA.FoodAccountTransfer);
         var transfer = Assert.Single(decemberItem.Settlement.Transfers);
         Assert.Equal((a.Id, b.Id, 5000m), (transfer.FromMemberId, transfer.ToMemberId, transfer.Amount));
-        Assert.Equal("A", decemberItem.Settlement.Members[0].Name);
+        Assert.Equal("A", decemberA.Name);
         Assert.Equal(3, list.Items[1].Settlement.Members.Count);
     }
 
