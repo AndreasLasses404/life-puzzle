@@ -79,9 +79,13 @@ public class CopyGroceryListTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Equal(pantry.Id, copyDetail.Items[0].PantryItemId);
         Assert.Equal(2.5m, copyDetail.Items[0].PantryQuantity);
         Assert.Equal("Household", copyDetail.Items[5].Category);
+        Assert.Equal(sourceBefore.Categories.Select(c => (c.Name, c.Position)), copyDetail.Categories.Select(c => (c.Name, c.Position)));
+        Assert.All(copyDetail.Categories, c => Assert.Equal(copy.Id, c.GroceryListId));
+        Assert.DoesNotContain(copyDetail.Categories, c => sourceBefore.Categories.Any(s => s.Id == c.Id));
 
         var sourceAfter = await GetDetailAsync(household.Id, source.Id);
         Assert.Equal(sourceBefore.Items, sourceAfter.Items);
+        Assert.Equal(sourceBefore.Categories, sourceAfter.Categories);
         Assert.Equal(household.MemberId, sourceAfter.ShopperMemberId);
         Assert.Equal(sourceBefore.UpdatedAtUtc, sourceAfter.UpdatedAtUtc);
     }
