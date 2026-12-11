@@ -74,6 +74,7 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
     [Theory]
     [InlineData("MonthResponse")]
     [InlineData("MonthDetailResponse")]
+    [InlineData("MonthListItemResponse")]
     public async Task SwaggerDocument_MonthStatusFields_AreDocumented(string schemaName)
     {
         var month = await GetSchemaAsync(schemaName);
@@ -86,6 +87,16 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(IsNullable(properties.GetProperty("settledAtUtc")));
         Assert.DoesNotContain("copiedFromMonthId", required);
         Assert.True(IsNullable(properties.GetProperty("copiedFromMonthId")));
+    }
+
+    [Fact]
+    public async Task SwaggerDocument_MonthListItemSettlement_IsRequiredAndNotNullable()
+    {
+        var item = await GetSchemaAsync("MonthListItemResponse");
+
+        var required = item.GetProperty("required").EnumerateArray().Select(e => e.GetString()).ToList();
+        Assert.Contains("settlement", required);
+        Assert.False(IsNullable(item.GetProperty("properties").GetProperty("settlement")));
     }
 
     [Fact]
