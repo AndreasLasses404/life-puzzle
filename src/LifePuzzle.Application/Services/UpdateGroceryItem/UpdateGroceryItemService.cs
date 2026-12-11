@@ -26,6 +26,11 @@ public sealed class UpdateGroceryItemService(
             return Result.Failure<GroceryItemResponse>(GroceryListErrors.NotFound(request.Key.List.GroceryListId));
         }
 
+        if (list.IsDone)
+        {
+            return Result.Failure<GroceryItemResponse>(GroceryListErrors.Done());
+        }
+
         var item = await itemRepository.GetAsync(list.Id, request.Key.GroceryItemId, cancellationToken);
         if (item is null)
         {

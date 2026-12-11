@@ -43,6 +43,35 @@ public class HouseholdHubTests : IClassFixture<IntegrationTestWebAppFactory>
     }
 
     [Fact]
+    public async Task Member_ReceivesGroceryListUpdated_WhenStatusChanges_ButNotForNoOps()
+    {
+        var household = await _owner.CreateHouseholdAsync();
+        var list = await _owner.CreateGroceryListAsync(household.Id);
+        await using var connection = await ConnectAsync(TestUser.Owner);
+        var received = System.Threading.Channels.Channel.CreateUnbounded<GroceryListResponse>();
+        connection.On<GroceryListResponse>("GroceryListUpdated", value => received.Writer.TryWrite(value));
+        await connection.InvokeAsync("JoinHousehold", household.Id);
+        using var cancellation = new CancellationTokenSource(Timeout);
+
+        var done = await _owner.MarkGroceryListDoneAsync(household.Id, list.Id);
+        var doneEvent = await received.Reader.ReadAsync(cancellation.Token);
+        Assert.Equal((list.Id, "Done", household.MemberId), (doneEvent.Id, doneEvent.Status, doneEvent.CompletedByMemberId));
+        Assert.Equal(done.CompletedAtUtc, doneEvent.CompletedAtUtc);
+
+        // Setting Done again is a no-op, so the next event must be the one for the reopen, not for the repeat.
+        await _owner.SetGroceryListStatusAsync(household.Id, list.Id, "Done");
+        await _owner.SetGroceryListStatusAsync(household.Id, list.Id, "Active");
+        var reopenEvent = await received.Reader.ReadAsync(cancellation.Token);
+        Assert.Equal((list.Id, "Active", (Guid?)null), (reopenEvent.Id, reopenEvent.Status, reopenEvent.CompletedByMemberId));
+        Assert.Null(reopenEvent.CompletedAtUtc);
+
+        await _owner.SetGroceryListStatusAsync(household.Id, list.Id, "Active");
+        await _owner.PutAsJsonAsync($"/api/households/{household.Id}/grocery-lists/{list.Id}", new UpdateGroceryListRequest { Name = "Renamed" });
+        var renameEvent = await received.Reader.ReadAsync(cancellation.Token);
+        Assert.Equal("Renamed", renameEvent.Name);
+    }
+
+    [Fact]
     public async Task Member_ReceivesItemMovesMadeByAnotherMember()
     {
         var household = await _owner.CreateHouseholdAsync();

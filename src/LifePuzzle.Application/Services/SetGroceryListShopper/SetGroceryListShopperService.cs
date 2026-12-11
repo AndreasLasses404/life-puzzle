@@ -22,6 +22,11 @@ public sealed class SetGroceryListShopperService(
             return Result.Failure<GroceryListResponse>(GroceryListErrors.NotFound(request.Key.GroceryListId));
         }
 
+        if (list.IsDone)
+        {
+            return Result.Failure<GroceryListResponse>(GroceryListErrors.Done());
+        }
+
         if (request.Body.MemberId is { } memberId
             && !(await memberRepository.GetIdsAsync(request.Key.HouseholdId, cancellationToken)).Contains(memberId))
         {

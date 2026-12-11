@@ -24,6 +24,12 @@ public static class GroceryListErrors
     public static Error InvalidShopper(Guid memberId) =>
         Error.Validation("GroceryList.InvalidShopper", $"No member with id '{memberId}' belongs to this household.");
 
+    public static Error Done() =>
+        Error.Conflict("GroceryList.Done", "The grocery list is done and locked. Reopen it to change its items.");
+
+    public static Error InvalidStatus(string? status) =>
+        Error.Validation("GroceryList.InvalidStatus", $"A grocery list's status can only be Active or Done, not '{status}'.");
+
     public static Error CopySourceNotFound(Guid groceryListId) =>
         Error.Validation("GroceryList.CopySourceNotFound", $"The household has no grocery list with id '{groceryListId}' to copy from.");
 

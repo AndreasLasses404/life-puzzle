@@ -18,10 +18,15 @@ public sealed class GroceryListConfiguration : IEntityTypeConfiguration<GroceryL
             .HasMaxLength(GroceryList.MaxNameLength)
             .IsRequired();
 
+        builder.Property(l => l.Status)
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
+
         builder.Property(l => l.CreatedAtUtc)
             .IsRequired();
 
-        builder.HasIndex(l => new { l.HouseholdId, l.CreatedAtUtc });
+        builder.HasIndex(l => new { l.HouseholdId, l.Status, l.CreatedAtUtc });
 
         builder.HasOne<Household>()
             .WithMany()
@@ -32,6 +37,12 @@ public sealed class GroceryListConfiguration : IEntityTypeConfiguration<GroceryL
         builder.HasOne<Member>()
             .WithMany()
             .HasForeignKey(l => l.ShopperMemberId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        // Likewise for the member who completed the list.
+        builder.HasOne<Member>()
+            .WithMany()
+            .HasForeignKey(l => l.CompletedByMemberId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

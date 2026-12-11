@@ -8,6 +8,7 @@ using LifePuzzle.Application.Services.DeleteGroceryList;
 using LifePuzzle.Application.Services.ImportLowStockItems;
 using LifePuzzle.Application.Services.PutAwayGroceryList;
 using LifePuzzle.Application.Services.SetGroceryListShopper;
+using LifePuzzle.Application.Services.SetGroceryListStatus;
 using LifePuzzle.Application.Services.UpdateGroceryList;
 using LifePuzzle.Contracts.Common;
 using LifePuzzle.Contracts.GroceryLists;
@@ -24,7 +25,9 @@ public sealed class GroceryListEndpoints : IEndpoint
 
         group.MapGet("/", GetGroceryListsAsync)
             .WithName("GetGroceryLists")
-            .Produces<PagedResponse<GroceryListResponse>>(StatusCodes.Status200OK);
+            .WithSummary("List the household's grocery lists, newest first; the optional status (Active or Done) filters them.")
+            .Produces<PagedResponse<GroceryListResponse>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem();
 
         group.MapGet("/{groceryListId:guid}", GetGroceryListByIdAsync)
             .WithName("GetGroceryListById")
@@ -46,6 +49,13 @@ public sealed class GroceryListEndpoints : IEndpoint
         group.MapPut("/{groceryListId:guid}/shopper", SetGroceryListShopperAsync)
             .WithName("SetGroceryListShopper")
             .WithSummary("Record which household member is out shopping for the list; a null memberId clears it.")
+            .Produces<GroceryListResponse>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPut("/{groceryListId:guid}/status", SetGroceryListStatusAsync)
+            .WithName("SetGroceryListStatus")
+            .WithSummary("Mark the list Done (recording who completed it and when, and clearing the shopper) or reopen it as Active.")
             .Produces<GroceryListResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -76,9 +86,10 @@ public sealed class GroceryListEndpoints : IEndpoint
         IGetGroceryListsQuery query,
         CancellationToken cancellationToken,
         int page = 1,
-        int pageSize = 20)
+        int pageSize = 20,
+        string? status = null)
     {
-        var result = await query.ExecuteAsync(new GetGroceryListsRequest(householdId, new PagedRequest(page, pageSize)), cancellationToken);
+        var result = await query.ExecuteAsync(new GetGroceryListsRequest(householdId, new PagedRequest(page, pageSize), status), cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }
 
@@ -126,6 +137,19 @@ public sealed class GroceryListEndpoints : IEndpoint
     {
         var result = await service.ExecuteAsync(
             new SetGroceryListShopperCommand(new GroceryListKey(householdId, groceryListId), request),
+            cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
+    }
+
+    private static async Task<IResult> SetGroceryListStatusAsync(
+        Guid householdId,
+        Guid groceryListId,
+        SetGroceryListStatusRequest request,
+        ISetGroceryListStatusService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(
+            new SetGroceryListStatusCommand(new GroceryListKey(householdId, groceryListId), request),
             cancellationToken);
         return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }

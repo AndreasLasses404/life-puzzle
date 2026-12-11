@@ -20,10 +20,21 @@ public sealed class GroceryList : AuditableEntity
     /// <summary>The household member currently out shopping for this list; null when nobody is.</summary>
     public Guid? ShopperMemberId { get; private set; }
 
+    public GroceryListStatus Status { get; private set; }
+
+    /// <summary>When the list was marked done; null unless <see cref="Status"/> is <see cref="GroceryListStatus.Done"/>.</summary>
+    public DateTimeOffset? CompletedAtUtc { get; private set; }
+
+    /// <summary>The member who marked the list done; null unless it is done (or if that member has since been deleted).</summary>
+    public Guid? CompletedByMemberId { get; private set; }
+
+    public bool IsDone => Status == GroceryListStatus.Done;
+
     private GroceryList(Guid id, Guid householdId)
         : base(id)
     {
         HouseholdId = householdId;
+        Status = GroceryListStatus.Active;
         Name = string.Empty;
     }
 
@@ -49,5 +60,37 @@ public sealed class GroceryList : AuditableEntity
     public void SetShopper(Guid? memberId)
     {
         ShopperMemberId = memberId;
+    }
+
+    /// <summary>
+    /// Marks the list done, recording when and by whom, and clears the shopper. Does nothing if it is already done,
+    /// so the original completion time and member are kept.
+    /// </summary>
+    public void MarkDone(Guid memberId, DateTimeOffset completedAtUtc)
+    {
+        if (IsDone)
+        {
+            return;
+        }
+
+        Status = GroceryListStatus.Done;
+        CompletedAtUtc = new DateTimeOffset(
+            completedAtUtc.Ticks - completedAtUtc.Ticks % TimeSpan.TicksPerMicrosecond,
+            completedAtUtc.Offset);
+        CompletedByMemberId = memberId;
+        ShopperMemberId = null;
+    }
+
+    /// <summary>Makes a done list active again and clears who completed it and when. Does nothing if it is already active.</summary>
+    public void Reopen()
+    {
+        if (!IsDone)
+        {
+            return;
+        }
+
+        Status = GroceryListStatus.Active;
+        CompletedAtUtc = null;
+        CompletedByMemberId = null;
     }
 }

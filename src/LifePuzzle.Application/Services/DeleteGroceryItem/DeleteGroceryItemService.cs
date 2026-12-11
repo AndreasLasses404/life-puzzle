@@ -20,6 +20,11 @@ public sealed class DeleteGroceryItemService(
             return Result.Failure<Unit>(GroceryListErrors.NotFound(request.List.GroceryListId));
         }
 
+        if (list.IsDone)
+        {
+            return Result.Failure<Unit>(GroceryListErrors.Done());
+        }
+
         var item = await itemRepository.GetAsync(list.Id, request.GroceryItemId, cancellationToken);
         if (item is null)
         {

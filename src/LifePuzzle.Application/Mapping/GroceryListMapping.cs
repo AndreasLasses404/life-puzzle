@@ -6,7 +6,7 @@ namespace LifePuzzle.Application.Mapping;
 public static class GroceryListMapping
 {
     public static GroceryListResponse ToResponse(this GroceryList list) =>
-        new(list.Id, list.HouseholdId, list.Name, list.ShopperMemberId, list.CreatedAtUtc, list.UpdatedAtUtc);
+        new(list.Id, list.HouseholdId, list.Name, list.ShopperMemberId, list.Status.ToString(), list.CompletedAtUtc, list.CompletedByMemberId, list.CreatedAtUtc, list.UpdatedAtUtc);
 
     public static GroceryListDetailResponse ToDetailResponse(
         this GroceryList list,
@@ -17,6 +17,9 @@ public static class GroceryListMapping
             list.HouseholdId,
             list.Name,
             list.ShopperMemberId,
+            list.Status.ToString(),
+            list.CompletedAtUtc,
+            list.CompletedByMemberId,
             categories.Select(ToResponse).ToList(),
             items.Select(ToResponse).ToList(),
             list.CreatedAtUtc,

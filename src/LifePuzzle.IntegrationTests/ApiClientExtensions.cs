@@ -95,6 +95,14 @@ internal static class ApiClientExtensions
         return await ReadCreatedAsync<GroceryListResponse>(response);
     }
 
+    public static Task<HttpResponseMessage> SetGroceryListStatusAsync(this HttpClient client, Guid householdId, Guid groceryListId, string status) =>
+        client.PutAsJsonAsync(
+            $"/api/households/{householdId}/grocery-lists/{groceryListId}/status",
+            new SetGroceryListStatusRequest { Status = status });
+
+    public static async Task<GroceryListResponse> MarkGroceryListDoneAsync(this HttpClient client, Guid householdId, Guid groceryListId) =>
+        await ReadOkAsync<GroceryListResponse>(await client.SetGroceryListStatusAsync(householdId, groceryListId, "Done"));
+
     public static async Task<GroceryItemResponse> CreateGroceryItemAsync(
         this HttpClient client,
         Guid householdId,

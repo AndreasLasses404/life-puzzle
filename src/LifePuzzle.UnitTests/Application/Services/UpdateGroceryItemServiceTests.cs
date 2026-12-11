@@ -37,6 +37,19 @@ public class UpdateGroceryItemServiceTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_ListDone_ReturnsConflictAndChangesNothing()
+    {
+        _list.MarkDone(Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        var result = await _service.ExecuteAsync(Command(_item.Id), CancellationToken.None);
+
+        Assert.Equal("GroceryList.Done", result.Error!.Code);
+        Assert.False(_item.IsChecked);
+        _itemRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task ExecuteAsync_CheckItem_SavesAndNotifiesHousehold()
     {
         var result = await _service.ExecuteAsync(Command(_item.Id), CancellationToken.None);

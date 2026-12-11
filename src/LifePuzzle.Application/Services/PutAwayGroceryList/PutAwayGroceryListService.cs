@@ -31,6 +31,11 @@ public sealed class PutAwayGroceryListService(
             return Result.Failure<PutAwayResponse>(GroceryListErrors.NotFound(request.GroceryListId));
         }
 
+        if (list.IsDone)
+        {
+            return Result.Failure<PutAwayResponse>(GroceryListErrors.Done());
+        }
+
         // The shopper is home: whatever is ticked, a successful put-away ends the shopping trip.
         var previousShopper = list.ShopperMemberId;
         var hadShopper = previousShopper is not null;

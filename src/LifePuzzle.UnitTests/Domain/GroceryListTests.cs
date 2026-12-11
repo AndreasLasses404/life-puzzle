@@ -52,6 +52,108 @@ public class GroceryListTests
     }
 
     [Fact]
+    public void Create_IsActiveWithNoCompletion()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+
+        Assert.Equal(GroceryListStatus.Active, list.Status);
+        Assert.False(list.IsDone);
+        Assert.Null(list.CompletedAtUtc);
+        Assert.Null(list.CompletedByMemberId);
+    }
+
+    [Fact]
+    public void MarkDone_RecordsTimeAndMember()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        var memberId = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 8, 10, 30, 0, TimeSpan.Zero);
+
+        list.MarkDone(memberId, at);
+
+        Assert.Equal(GroceryListStatus.Done, list.Status);
+        Assert.True(list.IsDone);
+        Assert.Equal(at, list.CompletedAtUtc);
+        Assert.Equal(memberId, list.CompletedByMemberId);
+    }
+
+    [Fact]
+    public void MarkDone_TruncatesTimeToMicroseconds()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        var at = new DateTimeOffset(2026, 12, 8, 10, 30, 0, TimeSpan.Zero).AddTicks(1239);
+
+        list.MarkDone(Guid.NewGuid(), at);
+
+        Assert.Equal(at.AddTicks(-9), list.CompletedAtUtc);
+    }
+
+    [Fact]
+    public void MarkDone_ClearsShopper()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        list.SetShopper(Guid.NewGuid());
+
+        list.MarkDone(Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        Assert.Null(list.ShopperMemberId);
+    }
+
+    [Fact]
+    public void MarkDone_WhenAlreadyDone_KeepsOriginalCompletion()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        var first = Guid.NewGuid();
+        var at = new DateTimeOffset(2026, 12, 8, 10, 30, 0, TimeSpan.Zero);
+        list.MarkDone(first, at);
+
+        list.MarkDone(Guid.NewGuid(), at.AddHours(2));
+
+        Assert.Equal(first, list.CompletedByMemberId);
+        Assert.Equal(at, list.CompletedAtUtc);
+    }
+
+    [Fact]
+    public void Reopen_ClearsCompletionAndKeepsShopperNull()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        list.SetShopper(Guid.NewGuid());
+        list.MarkDone(Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        list.Reopen();
+
+        Assert.Equal(GroceryListStatus.Active, list.Status);
+        Assert.Null(list.CompletedAtUtc);
+        Assert.Null(list.CompletedByMemberId);
+        Assert.Null(list.ShopperMemberId);
+    }
+
+    [Fact]
+    public void Reopen_WhenActive_ChangesNothing()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        var shopper = Guid.NewGuid();
+        list.SetShopper(shopper);
+
+        list.Reopen();
+
+        Assert.Equal(GroceryListStatus.Active, list.Status);
+        Assert.Equal(shopper, list.ShopperMemberId);
+    }
+
+    [Fact]
+    public void Rename_WhenDone_IsAllowed()
+    {
+        var list = GroceryList.Create(Guid.NewGuid(), "Weekly");
+        list.MarkDone(Guid.NewGuid(), DateTimeOffset.UtcNow);
+
+        list.Rename("Party");
+
+        Assert.Equal("Party", list.Name);
+        Assert.True(list.IsDone);
+    }
+
+    [Fact]
     public void Rename_TrimsName()
     {
         var householdId = Guid.NewGuid();
