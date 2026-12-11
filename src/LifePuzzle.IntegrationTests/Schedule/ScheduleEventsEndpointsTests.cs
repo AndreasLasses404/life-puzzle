@@ -113,10 +113,10 @@ public class ScheduleEventsEndpointsTests : IClassFixture<IntegrationTestWebAppF
     }
 
     [Fact]
-    public async Task Create_AllDayEvent_ForAMember_RoundTrips()
+    public async Task Create_AllDayEvent_ForAChild_RoundTrips()
     {
         var household = await _client.CreateHouseholdAsync();
-        var member = await _client.CreateMemberAsync(household.Id, "Kid");
+        var member = await _client.CreateMemberAsync(household.Id, "Kid", "Child");
 
         var created = await CreateAsync(
             _client, household.Id, "Holiday", member.Id, start: "2026-12-06T00:00:00", end: "2026-12-07T00:00:00", isAllDay: true);
@@ -226,22 +226,46 @@ public class ScheduleEventsEndpointsTests : IClassFixture<IntegrationTestWebAppF
     }
 
     [Fact]
-    public async Task AnyMember_CanCreateUpdateAndDeleteAnyEvent()
+    public async Task AnyMember_CanWriteEventsForThemselves_TheWholeHousehold_AndChildren()
     {
         var household = await _client.CreateHouseholdAsync();
         var (member, memberId) = await _factory.JoinAsNewMemberAsync(_client, household.Id);
+        var child = await _client.CreateMemberAsync(household.Id, "Kid", "Child");
 
-        // A plain member writes events for the owner and for the whole household ...
-        var forOwner = await CreateAsync(member, household.Id, "For owner", household.MemberId);
+        var own = await CreateAsync(member, household.Id, "Own", memberId);
         var forAll = await CreateAsync(member, household.Id, "For all");
-        Assert.Equal(memberId, forOwner.CreatedByMemberId);
+        var forChild = await CreateAsync(member, household.Id, "Football", child.Id);
+        Assert.Equal(memberId, forChild.CreatedByMemberId);
 
-        // ... and edits and deletes events the owner made, and the owner those of the member.
-        var ownersEvent = await CreateAsync(_client, household.Id, "Owner's", household.MemberId);
-        var edit = await PutJsonAsync(member, Url(household.Id, $"/{ownersEvent.Id}"), Json(title: "Renamed"));
+        // Events for everyone and for children are anyone's to edit and delete.
+        var edit = await PutJsonAsync(_client, Url(household.Id, $"/{forChild.Id}"), Json(title: "Swimming", memberId: child.Id.ToString()));
         Assert.Equal(HttpStatusCode.OK, edit.StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync(Url(household.Id, $"/{ownersEvent.Id}"))).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync(Url(household.Id, $"/{forAll.Id}"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await member.DeleteAsync(Url(household.Id, $"/{own.Id}"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Member_CannotWriteAnotherAdultsEvents()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var (member, memberId) = await _factory.JoinAsNewMemberAsync(_client, household.Id);
+        var ownersEvent = await CreateAsync(_client, household.Id, "Owner's", household.MemberId);
+        var membersEvent = await CreateAsync(member, household.Id, "Member's", memberId);
+
+        var create = await PostJsonAsync(member, Url(household.Id), Json(memberId: household.MemberId.ToString()));
+        var takeOver = await PutJsonAsync(member, Url(household.Id, $"/{ownersEvent.Id}"), Json(title: "Mine", memberId: memberId.ToString()));
+        var handOver = await PutJsonAsync(member, Url(household.Id, $"/{membersEvent.Id}"), Json(memberId: household.MemberId.ToString()));
+        var delete = await member.DeleteAsync(Url(household.Id, $"/{ownersEvent.Id}"));
+        var ownerDeletes = await _client.DeleteAsync(Url(household.Id, $"/{membersEvent.Id}"));
+
+        foreach (var response in new[] { create, takeOver, handOver, delete, ownerDeletes })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+            Assert.Equal("ScheduleEvent.NotYourEvent", await response.ReadErrorCodeAsync());
+        }
+
+        var unchanged = await _client.GetFromJsonAsync<ScheduleEventResponse>(Url(household.Id, $"/{ownersEvent.Id}"));
+        Assert.Equal("Owner's", unchanged!.Title);
     }
 
     [Fact]
@@ -500,9 +524,9 @@ public class ScheduleEventsEndpointsTests : IClassFixture<IntegrationTestWebAppF
     public async Task List_FiltersByMember_AndAlwaysIncludesHouseholdWideEvents()
     {
         var household = await _client.CreateHouseholdAsync();
-        var anna = await _client.CreateMemberAsync(household.Id, "Anna");
-        var ben = await _client.CreateMemberAsync(household.Id, "Ben");
-        var carl = await _client.CreateMemberAsync(household.Id, "Carl");
+        var anna = await _client.CreateMemberAsync(household.Id, "Anna", "Child");
+        var ben = await _client.CreateMemberAsync(household.Id, "Ben", "Child");
+        var carl = await _client.CreateMemberAsync(household.Id, "Carl", "Child");
         await CreateAsync(_client, household.Id, "Anna's", anna.Id, start: "2026-12-07T08:00:00", end: "2026-12-07T09:00:00");
         await CreateAsync(_client, household.Id, "Ben's", ben.Id, start: "2026-12-07T09:00:00", end: "2026-12-07T10:00:00");
         await CreateAsync(_client, household.Id, "Carl's", carl.Id, start: "2026-12-07T10:00:00", end: "2026-12-07T11:00:00");
@@ -539,8 +563,9 @@ public class ScheduleEventsEndpointsTests : IClassFixture<IntegrationTestWebAppF
     {
         var household = await _client.CreateHouseholdAsync();
         var (member, memberId) = await _factory.JoinAsNewMemberAsync(_client, household.Id);
-        var forMember = await CreateAsync(_client, household.Id, "For member", memberId);
-        var createdByMemberForOwner = await CreateAsync(member, household.Id, "By member for owner", household.MemberId);
+        var child = await _client.CreateMemberAsync(household.Id, "Kid", "Child");
+        var forMember = await CreateAsync(member, household.Id, "For member", memberId);
+        var createdByMemberForChild = await CreateAsync(member, household.Id, "By member for child", child.Id);
         var createdByMemberForAll = await CreateAsync(member, household.Id, "By member for all");
         Assert.Equal(memberId, createdByMemberForAll.CreatedByMemberId);
 
@@ -548,10 +573,10 @@ public class ScheduleEventsEndpointsTests : IClassFixture<IntegrationTestWebAppF
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(Url(household.Id, $"/{forMember.Id}"))).StatusCode);
-        var keptForOwner = await _client.GetFromJsonAsync<ScheduleEventResponse>(Url(household.Id, $"/{createdByMemberForOwner.Id}"));
+        var keptForChild = await _client.GetFromJsonAsync<ScheduleEventResponse>(Url(household.Id, $"/{createdByMemberForChild.Id}"));
         var keptForAll = await _client.GetFromJsonAsync<ScheduleEventResponse>(Url(household.Id, $"/{createdByMemberForAll.Id}"));
-        Assert.Null(keptForOwner!.CreatedByMemberId);
-        Assert.Equal(household.MemberId, keptForOwner.MemberId);
+        Assert.Null(keptForChild!.CreatedByMemberId);
+        Assert.Equal(child.Id, keptForChild.MemberId);
         Assert.Null(keptForAll!.CreatedByMemberId);
     }
 
@@ -573,7 +598,7 @@ public class ScheduleEventsEndpointsTests : IClassFixture<IntegrationTestWebAppF
     public async Task DeleteHousehold_DeletesItsEvents()
     {
         var household = await _client.CreateHouseholdAsync();
-        var member = await _client.CreateMemberAsync(household.Id, "Kid");
+        var member = await _client.CreateMemberAsync(household.Id, "Kid", "Child");
         await CreateAsync(_client, household.Id, "One");
         await CreateAsync(_client, household.Id, "Two", member.Id, repeatDays: """["Monday"]""");
 

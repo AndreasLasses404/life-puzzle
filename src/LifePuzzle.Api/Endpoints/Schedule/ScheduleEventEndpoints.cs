@@ -32,17 +32,20 @@ public sealed class ScheduleEventEndpoints : IEndpoint
         group.MapPost("/", CreateScheduleEventAsync)
             .WithName("CreateScheduleEvent")
             .Produces<ScheduleEventResponse>(StatusCodes.Status201Created)
-            .ProducesValidationProblem();
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden);
 
         group.MapPut("/{scheduleEventId:guid}", UpdateScheduleEventAsync)
             .WithName("UpdateScheduleEvent")
             .Produces<ScheduleEventResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapDelete("/{scheduleEventId:guid}", DeleteScheduleEventAsync)
             .WithName("DeleteScheduleEvent")
             .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 

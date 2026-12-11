@@ -103,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<IDeleteMonthService, DeleteMonthService>();
 
         services.AddScoped<EntryWriteAccess>();
+        services.AddScoped<ScheduleEventWriteAccess>();
         services.AddScoped<IGetMonthEntriesQuery, GetMonthEntriesQuery>();
         services.AddScoped<IGetMonthEntryByIdQuery, GetMonthEntryByIdQuery>();
         services.AddScoped<ICreateMonthEntryService, CreateMonthEntryService>();
