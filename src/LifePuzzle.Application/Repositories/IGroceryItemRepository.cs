@@ -24,6 +24,9 @@ public interface IGroceryItemRepository
 
     Task<int> CountAsync(Guid groceryListId, CancellationToken cancellationToken);
 
+    /// <summary>Item counts per list in one query; a list without items is left out of the result.</summary>
+    Task<IReadOnlyDictionary<Guid, GroceryItemCounts>> GetCountsAsync(IReadOnlyCollection<Guid> groceryListIds, CancellationToken cancellationToken);
+
     /// <summary>The list's ticked items, tracked.</summary>
     Task<IReadOnlyList<GroceryItem>> GetCheckedAsync(Guid groceryListId, CancellationToken cancellationToken);
 

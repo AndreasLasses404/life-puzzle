@@ -74,7 +74,8 @@ public sealed class CreateGroceryListService(
         // The repositories share the request's unit of work: the list, its categories and its items are saved together.
         await listRepository.SaveChangesAsync(cancellationToken);
 
-        var response = list.ToResponse();
+        // Copied items are never ticked.
+        var response = list.ToResponse(new GroceryItemCounts(copies.Count, 0));
         await notifier.GroceryListCreatedAsync(response);
         foreach (var categoryCopy in categoryCopies)
         {

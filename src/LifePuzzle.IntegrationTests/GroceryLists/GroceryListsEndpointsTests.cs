@@ -60,6 +60,42 @@ public class GroceryListsEndpointsTests : IClassFixture<IntegrationTestWebAppFac
     }
 
     [Fact]
+    public async Task ListResponses_CarryItemAndTickedCounts()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var empty = await _client.CreateGroceryListAsync(household.Id, "Empty");
+        Assert.Equal((0, 0), (empty.ItemCount, empty.CheckedItemCount));
+        var weekly = await _client.CreateGroceryListAsync(household.Id, "Weekly");
+        var url = $"/api/households/{household.Id}/grocery-lists/{weekly.Id}";
+        foreach (var name in new[] { "Milk", "Bread", "Eggs" })
+        {
+            var item = await _client.CreateGroceryItemAsync(household.Id, weekly.Id, name);
+            if (name != "Eggs")
+            {
+                await _client.PutAsJsonAsync($"{url}/items/{item.Id}", new UpdateGroceryItemRequest { Name = name, IsChecked = true });
+            }
+        }
+
+        var other = await _client.CreateHouseholdAsync();
+        var foreign = await _client.CreateGroceryListAsync(other.Id, "Foreign");
+        await _client.CreateGroceryItemAsync(other.Id, foreign.Id, "Soap");
+
+        var page = await _client.GetFromJsonAsync<PagedResponse<GroceryListResponse>>($"/api/households/{household.Id}/grocery-lists");
+        Assert.Equal(
+            [("Weekly", 3, 2), ("Empty", 0, 0)],
+            page!.Items.Select(l => (l.Name, l.ItemCount, l.CheckedItemCount)));
+
+        var renamed = await ApiClientExtensions.ReadOkAsync<GroceryListResponse>(
+            await _client.PutAsJsonAsync(url, new UpdateGroceryListRequest { Name = "Renamed" }));
+        Assert.Equal((3, 2), (renamed.ItemCount, renamed.CheckedItemCount));
+
+        var copy = await ApiClientExtensions.ReadCreatedAsync<GroceryListResponse>(await _client.PostAsJsonAsync(
+            $"/api/households/{household.Id}/grocery-lists",
+            new CreateGroceryListRequest { Name = "Copy", CopyFromListId = weekly.Id }));
+        Assert.Equal((3, 0), (copy.ItemCount, copy.CheckedItemCount));
+    }
+
+    [Fact]
     public async Task CheckItem_ShowsInListDetail()
     {
         var household = await _client.CreateHouseholdAsync();

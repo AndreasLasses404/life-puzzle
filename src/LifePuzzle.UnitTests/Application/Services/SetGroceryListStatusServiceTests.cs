@@ -17,6 +17,7 @@ public class SetGroceryListStatusServiceTests
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 30, 0, TimeSpan.Zero);
 
     private readonly Mock<IGroceryListRepository> _listRepository = new();
+    private readonly Mock<IGroceryItemRepository> _itemRepository = new();
     private readonly Mock<IMemberRepository> _memberRepository = new();
     private readonly Mock<ICurrentUser> _currentUser = new();
     private readonly Mock<IGroceryListNotifier> _notifier = new();
@@ -32,6 +33,7 @@ public class SetGroceryListStatusServiceTests
         _timeProvider.Setup(t => t.GetUtcNow()).Returns(Now);
         _service = new SetGroceryListStatusService(
             _listRepository.Object,
+            _itemRepository.Object,
             _memberRepository.Object,
             _currentUser.Object,
             _notifier.Object,
@@ -41,6 +43,9 @@ public class SetGroceryListStatusServiceTests
         _memberRepository
             .Setup(r => r.GetMembershipAsync(_householdId, UserId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HouseholdMembership(_callerMemberId, MemberRole.Member));
+        _itemRepository
+            .Setup(r => r.GetCountsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, GroceryItemCounts>());
     }
 
     [Fact]

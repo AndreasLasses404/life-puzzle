@@ -56,7 +56,7 @@ public sealed class PutAwayGroceryListService(
                     return Result.Failure<PutAwayResponse>(GroceryListErrors.PutAwayConflict());
                 }
 
-                await groceryNotifier.GroceryListUpdatedAsync(list.ToResponse());
+                await groceryNotifier.GroceryListUpdatedAsync(list.ToResponse(await itemRepository.GetCountsAsync(list.Id, cancellationToken)));
             }
 
             return new PutAwayResponse([], []);
@@ -99,7 +99,7 @@ public sealed class PutAwayGroceryListService(
 
         if (hadShopper)
         {
-            await groceryNotifier.GroceryListUpdatedAsync(list.ToResponse());
+            await groceryNotifier.GroceryListUpdatedAsync(list.ToResponse(await itemRepository.GetCountsAsync(list.Id, cancellationToken)));
         }
 
         return new PutAwayResponse(restocked, removedIds);

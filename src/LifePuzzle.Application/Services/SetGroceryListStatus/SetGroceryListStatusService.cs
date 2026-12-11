@@ -14,6 +14,7 @@ namespace LifePuzzle.Application.Services.SetGroceryListStatus;
 /// </summary>
 public sealed class SetGroceryListStatusService(
     IGroceryListRepository listRepository,
+    IGroceryItemRepository itemRepository,
     IMemberRepository memberRepository,
     ICurrentUser currentUser,
     IGroceryListNotifier notifier,
@@ -35,7 +36,7 @@ public sealed class SetGroceryListStatusService(
 
         if (list.Status == status)
         {
-            return list.ToResponse();
+            return list.ToResponse(await itemRepository.GetCountsAsync(list.Id, cancellationToken));
         }
 
         if (status == GroceryListStatus.Done)
@@ -55,7 +56,7 @@ public sealed class SetGroceryListStatusService(
 
         await listRepository.SaveChangesAsync(cancellationToken);
 
-        var response = list.ToResponse();
+        var response = list.ToResponse(await itemRepository.GetCountsAsync(list.Id, cancellationToken));
         await notifier.GroceryListUpdatedAsync(response);
         return response;
     }

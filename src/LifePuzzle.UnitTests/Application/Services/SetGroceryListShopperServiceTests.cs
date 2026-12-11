@@ -12,6 +12,7 @@ public class SetGroceryListShopperServiceTests
 {
     private readonly Mock<IGroceryListRepository> _listRepository = new();
     private readonly Mock<IMemberRepository> _memberRepository = new();
+    private readonly Mock<IGroceryItemRepository> _itemRepository = new();
     private readonly Mock<IGroceryListNotifier> _notifier = new();
     private readonly SetGroceryListShopperService _service;
     private readonly Guid _householdId = Guid.NewGuid();
@@ -20,10 +21,13 @@ public class SetGroceryListShopperServiceTests
 
     public SetGroceryListShopperServiceTests()
     {
-        _service = new SetGroceryListShopperService(_listRepository.Object, _memberRepository.Object, _notifier.Object);
+        _service = new SetGroceryListShopperService(_listRepository.Object, _memberRepository.Object, _itemRepository.Object, _notifier.Object);
         _list = GroceryList.Create(_householdId, "Weekly");
         _listRepository.Setup(r => r.GetAsync(_householdId, _list.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_list);
         _memberRepository.Setup(r => r.GetIdsAsync(_householdId, It.IsAny<CancellationToken>())).ReturnsAsync([_memberId]);
+        _itemRepository
+            .Setup(r => r.GetCountsAsync(It.IsAny<IReadOnlyCollection<Guid>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Dictionary<Guid, GroceryItemCounts> { [_list.Id] = new(3, 1) });
     }
 
     [Fact]
@@ -38,6 +42,7 @@ public class SetGroceryListShopperServiceTests
         Assert.True(result.IsSuccess);
         Assert.Equal(_memberId, result.Value.ShopperMemberId);
         Assert.Equal(_memberId, _list.ShopperMemberId);
+        Assert.Equal((3, 1), (result.Value.ItemCount, result.Value.CheckedItemCount));
         _notifier.Verify(n => n.GroceryListUpdatedAsync(result.Value), Times.Once);
     }
 
