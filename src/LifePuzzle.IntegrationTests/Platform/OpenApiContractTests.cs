@@ -32,7 +32,7 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
     public async Task SwaggerDocument_MatchesCommittedSnapshot()
     {
         var generated = Normalise(await _client.GetStringAsync("/swagger/v1/swagger.json"));
-        var snapshotPath = Path.Combine(FindRepositoryRoot(), "openapi", "life-puzzle.json");
+        var snapshotPath = Path.Combine(FindRepositoryRoot(), SnapshotRelativePath);
 
         if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
         {
