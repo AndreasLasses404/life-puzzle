@@ -42,15 +42,18 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         }
 
         var hint = $"Update it with: {UpdateCommand}";
-        Assert.True(
-            File.Exists(snapshotPath),
-            $"{SnapshotRelativePath} does not exist. {hint}");
+        if (!File.Exists(snapshotPath))
+        {
+            Assert.Fail($"{SnapshotRelativePath} does not exist. {hint}");
+        }
 
         var committed = File.ReadAllText(snapshotPath, new UTF8Encoding(false));
-        Assert.True(
-            string.Equals(committed, generated, StringComparison.Ordinal),
-            $"The API's OpenAPI document differs from {SnapshotRelativePath}. {hint}{Environment.NewLine}"
-            + DescribeFirstDifference(committed, generated));
+        if (!string.Equals(committed, generated, StringComparison.Ordinal))
+        {
+            Assert.Fail(
+                $"The API's OpenAPI document differs from {SnapshotRelativePath}. {hint}{Environment.NewLine}"
+                + DescribeFirstDifference(committed, generated));
+        }
     }
 
     [Fact]
@@ -359,7 +362,7 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
     /// </summary>
     private static string Normalise(string json)
     {
-        var node = JsonNode.Parse(json)!;
+        var node = JsonNode.Parse(json) ?? throw new InvalidOperationException("The OpenAPI document is empty.");
         return node.ToJsonString(SnapshotOptions) + "\n";
     }
 
