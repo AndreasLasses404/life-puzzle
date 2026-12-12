@@ -1,5 +1,8 @@
 using System.Net.Http.Json;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace LifePuzzle.IntegrationTests.Platform;
 
@@ -10,6 +13,47 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
     public OpenApiContractTests(IntegrationTestWebAppFactory factory)
     {
         _client = factory.CreateClient();
+    }
+
+    private const string SnapshotRelativePath = "openapi/life-puzzle.json";
+    private const string UpdateVariable = "UPDATE_OPENAPI_SNAPSHOT";
+    private const string UpdateCommand =
+        "UPDATE_OPENAPI_SNAPSHOT=1 dotnet test src/LifePuzzle.IntegrationTests --filter \"FullyQualifiedName~OpenApiContractTests\"";
+
+    private static readonly JsonSerializerOptions SnapshotOptions = new()
+    {
+        WriteIndented = true,
+        IndentSize = 2,
+        NewLine = "\n",
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    [Fact]
+    public async Task SwaggerDocument_MatchesCommittedSnapshot()
+    {
+        var generated = Normalise(await _client.GetStringAsync("/swagger/v1/swagger.json"));
+        var snapshotPath = Path.Combine(FindRepositoryRoot(), SnapshotRelativePath);
+
+        if (Environment.GetEnvironmentVariable(UpdateVariable) == "1")
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(snapshotPath)!);
+            File.WriteAllText(snapshotPath, generated, new UTF8Encoding(false));
+            return;
+        }
+
+        var hint = $"Update it with: {UpdateCommand}";
+        if (!File.Exists(snapshotPath))
+        {
+            Assert.Fail($"{SnapshotRelativePath} does not exist. {hint}");
+        }
+
+        var committed = File.ReadAllText(snapshotPath, new UTF8Encoding(false));
+        if (!string.Equals(committed, generated, StringComparison.Ordinal))
+        {
+            Assert.Fail(
+                $"The API's OpenAPI document differs from {SnapshotRelativePath}. {hint}{Environment.NewLine}"
+                + DescribeFirstDifference(committed, generated));
+        }
     }
 
     [Fact]
@@ -310,6 +354,50 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.Contains("householdId", required);
         Assert.Contains("groceryListId", required);
         Assert.Contains("items", required);
+    }
+
+    /// <summary>
+    /// Rewrites the document like <c>JSON.stringify(spec, null, 2)</c> plus a trailing newline.
+    /// Machine-specific values must be removed here, not in Program.cs.
+    /// </summary>
+    private static string Normalise(string json)
+    {
+        var node = JsonNode.Parse(json) ?? throw new InvalidOperationException("The OpenAPI document is empty.");
+        return node.ToJsonString(SnapshotOptions) + "\n";
+    }
+
+    private static string FindRepositoryRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "LifePuzzle.slnx")))
+            {
+                return directory.FullName;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new InvalidOperationException(
+            $"Could not find LifePuzzle.slnx above {AppContext.BaseDirectory}.");
+    }
+
+    private static string DescribeFirstDifference(string committed, string generated)
+    {
+        var committedLines = committed.Split('\n');
+        var generatedLines = generated.Split('\n');
+        for (var i = 0; i < Math.Max(committedLines.Length, generatedLines.Length); i++)
+        {
+            var left = i < committedLines.Length ? committedLines[i] : "<end of file>";
+            var right = i < generatedLines.Length ? generatedLines[i] : "<end of file>";
+            if (left != right)
+            {
+                return $"First difference at line {i + 1}:{Environment.NewLine}  committed: {left}{Environment.NewLine}  generated: {right}";
+            }
+        }
+
+        return "The documents differ.";
     }
 
     private async Task<JsonElement> GetSchemaAsync(string name)

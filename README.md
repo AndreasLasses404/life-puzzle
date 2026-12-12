@@ -180,6 +180,18 @@ dotnet test src/LifePuzzle.UnitTests
 dotnet test src/LifePuzzle.IntegrationTests   # requires Docker (Testcontainers spins up real PostgreSQL)
 ```
 
+### OpenAPI snapshot
+
+`openapi/life-puzzle.json` is a committed snapshot of the API's OpenAPI document, so the frontend can sync its spec without a running backend. `OpenApiContractTests.SwaggerDocument_MatchesCommittedSnapshot` compares it byte for byte with the document the API generates, and fails when the API contract changes without the snapshot being updated.
+
+After changing the contract, update the snapshot and commit it:
+
+```bash
+UPDATE_OPENAPI_SNAPSHOT=1 dotnet test src/LifePuzzle.IntegrationTests --filter "FullyQualifiedName~OpenApiContractTests"
+```
+
+An update run only writes the file; it doesn't check anything. Run the tests again without the variable to confirm they pass.
+
 ## Deploying to Google Cloud
 
 The API runs on **Cloud Run** (`europe-west3`, Frankfurt), PostgreSQL on **Neon** (`aws-eu-central-1`, Frankfurt), the frontend on **Vercel**. Both backends are in Frankfurt because every query crosses between them.
