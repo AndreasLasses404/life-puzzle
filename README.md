@@ -1,6 +1,17 @@
-# LifePuzzle
+# LifePuzzle API
 
-A household budgeting API (.NET 10 minimal API, REST, SOLID, Clean Architecture). Household members record each month's incomes, expenses and food budget; the API calculates the transfers that leave every participant with the same amount after all expenses and their food-account share are paid.
+Life Puzzle (Swedish: *Livspusslet*) is a household organizer for families who share costs. This repository is its backend: a REST API written in C# on .NET 10 (ASP.NET Core minimal APIs, EF Core, PostgreSQL), following Clean Architecture.
+
+What a household can do with it:
+
+- **Shared budget.** Members record each month's incomes, expenses and food budget; the API calculates the transfers that leave every participant with the same amount after all expenses and their food-account share are paid.
+- **Grocery lists** with categories and drag-and-drop ordering, pushed live to every member over SignalR.
+- **Pantry** tracking (fridge, freezer, cupboard) with low-stock and best-before alerts, linked to the grocery lists.
+- **Schedule** of one-off and weekly recurring events.
+
+Sign-in is Google through Firebase Authentication; the API only validates the tokens. The web frontend is a separate React app in [life-puzzle-fe](https://github.com/AndreasLasses404/life-puzzle-fe).
+
+**Quick start:** see [Running with Docker](#running-with-docker) (needs only Docker and a Firebase project) or [Running locally](#running-locally). The [Deploying to Google Cloud](#deploying-to-google-cloud) section describes the hosted setup and is optional.
 
 ## Projects
 
@@ -108,7 +119,7 @@ Every endpoint except `/health` requires `Authorization: Bearer <Firebase ID tok
 ### Firebase setup
 
 1. Create a Firebase project (or add Firebase to the Google Cloud project), enable **Authentication → Sign-in method → Google**.
-2. Add the Vercel domain (and `localhost`) under **Authentication → Settings → Authorized domains**.
+2. Add the frontend's domain (and `localhost`) under **Authentication → Settings → Authorized domains**.
 3. Give the API the project id: `Firebase__ProjectId=<project-id>`.
 
 ### Calling the API locally
@@ -142,23 +153,29 @@ Grocery list and pantry changes are pushed over SignalR, so everyone looking at 
 
 ## Running locally
 
-Requires the .NET 10 SDK and a PostgreSQL instance.
+Requires:
+
+- the .NET 10 SDK;
+- a PostgreSQL instance (the Development settings expect `localhost:5432`, database `life_puzzle`, user and password `postgres`; `docker compose up db` starts one);
+- a Firebase project with Google sign-in (see [Firebase setup](#firebase-setup)).
 
 ```bash
 export Firebase__ProjectId=<your-firebase-project-id>
 export Households__CreatorEmails__0=<your-google-email>
-dotnet run --project src/LifePuzzle.Api   # Development settings point at a local PostgreSQL
+dotnet run --project src/LifePuzzle.Api   # http://localhost:5212
 ```
 
-In the Development environment, pending EF Core migrations are applied automatically on startup, and Swagger UI is available at `/swagger`.
+In the Development environment, pending EF Core migrations are applied automatically on startup, Swagger UI is available at `/swagger`, and CORS allows the frontend's dev server at `http://localhost:3000`. Other origins go in `Cors__AllowedOrigins__0`, `Cors__AllowedOrigins__1`, and so on.
 
 ## Running with Docker
 
 ```bash
-FIREBASE_PROJECT_ID=<your-firebase-project-id> docker compose up --build
+FIREBASE_PROJECT_ID=<your-firebase-project-id> CREATOR_EMAIL=<your-google-email> docker compose up --build
 ```
 
-This builds the Api image from the root `Dockerfile` (multi-stage: SDK build/publish, ASP.NET runtime final image) and starts it alongside a PostgreSQL container, wired together via `docker-compose.yml`. The API is then available at `http://localhost:8080` (Swagger at `http://localhost:8080/swagger`).
+Both values can also go in a `.env` file next to `docker-compose.yml` (it is git-ignored). Without `CREATOR_EMAIL`, nobody can create a household.
+
+This builds the Api image from the root `Dockerfile` (multi-stage: SDK build/publish, ASP.NET runtime final image) and starts it alongside a PostgreSQL container, wired together via `docker-compose.yml`. The API is then available at `http://localhost:8080` (Swagger at `http://localhost:8080/swagger`); point the frontend's `VITE_API_BASE_URL` there.
 
 To build just the image:
 
@@ -198,7 +215,7 @@ The API runs on **Cloud Run** (`europe-west3`, Frankfurt), PostgreSQL on **Neon*
 
 ### How it works
 
-[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on every pull request and every push to `main` ([Actions tab](https://github.com/AndreasLasses404/life-puzzle/actions)):
+[`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) runs on every pull request and every push to `main` (see the repository's **Actions** tab):
 
 1. **test** (pull requests and `main`): build, unit and integration tests, shellcheck and the tests for the `deploy/` scripts.
 2. **deploy** (`main` only, after `test`):
@@ -222,7 +239,7 @@ Migrations never run at API startup outside Development, so API instances can't 
 
 ### First-time setup
 
-Do these steps once, in this order, in a WSL terminal in the repository folder (`cd /mnt/c/Users/dewen/projects/life-puzzle`). Passwords and connection strings are typed into hidden prompts or kept in a temporary note. They never go into the repository or a chat.
+Do these steps once, in this order, in a Bash terminal (Linux, macOS or WSL) at the root of your clone (or fork) of this repository. You need the [`gcloud`](https://cloud.google.com/sdk/docs/install) and [`gh`](https://cli.github.com) CLIs, Docker, and accounts on Neon, Google Cloud and GitHub. Passwords and connection strings are typed into hidden prompts or kept in a temporary note. They never go into the repository or a chat.
 
 **Two Google projects, on purpose.** The API runs in its **own Google Cloud project** on a **Free Trial** billing account. A trial account is never charged: when its 90 days or $300 of credit run out, the project simply stops unless you choose to upgrade it. The **Firebase project** is used only for sign-in and stays on the free Spark plan. The API checks Firebase sign-in tokens without needing the two projects to be linked.
 
@@ -230,13 +247,13 @@ Do these steps once, in this order, in a WSL terminal in the repository folder (
 
 The API doesn't use Neon's owner account. It uses a user called `lifepuzzle_app`, which can read and write data but can't drop tables.
 
-1. **Get the owner's connection URL.** Neon console → project `dark-hall-55514234` → **Connect**. Set:
-   - branch `production`;
-   - database `life-puzzle`;
+1. **Get the owner's connection URL.** Create a Neon project in AWS Frankfurt (`aws-eu-central-1`) with Postgres 16, or open your existing one. Neon console → your project → **Connect**. Set:
+   - your production branch;
+   - the database the API should use (for example `life-puzzle`);
    - role `neondb_owner` (or whichever owner role it lists);
    - **Connection pooling off**.
 
-   Copy the `postgresql://…` URL it shows. Also check that **Settings** shows region AWS Frankfurt (`aws-eu-central-1`) and Postgres 16.
+   Copy the `postgresql://…` URL it shows.
 2. **Run the setup script:**
 
    ```bash
@@ -273,7 +290,7 @@ If a string doesn't already contain `SSL Mode`, also add `;SSL Mode=Require`. Th
 
 #### 4. Set up the Google Cloud project (about 10 min)
 
-You need your **Firebase** project id too. It's in the Firebase console → ⚙️ **Project settings** → **Project ID**, and it's the same value as `FIREBASE_PROJECT_ID` in your `.env`.
+You need your **Firebase** project id too. It's in the Firebase console → ⚙️ **Project settings** → **Project ID**, and it's the same value as the frontend's `VITE_FIREBASE_PROJECT_ID`.
 
 ```bash
 gcloud auth login
@@ -303,7 +320,7 @@ Now delete the temporary note from step 2.
 
 #### 5. Two settings in GitHub (about 3 min)
 
-Go to https://github.com/AndreasLasses404/life-puzzle/settings/environments → **production**. Step 4 created it, and it only allows deploys from `main`.
+Go to the repository on GitHub → **Settings → Environments → production** (`https://github.com/<owner>/<repo>/settings/environments`). Step 4 created it, and it only allows deploys from `main`.
 
 - **Environment secrets → Add secret:**
   - name `HOUSEHOLD_CREATOR_EMAILS`;
