@@ -44,14 +44,16 @@ public sealed class GroceryCategory : AuditableEntity
     public static GroceryCategory Create(Guid groceryListId, string name, int position)
     {
         var category = new GroceryCategory(Guid.NewGuid(), groceryListId);
-        category.Name = Guard.RequiredText(name, MaxNameLength, "Category name");
-        category.NormalizedName = Normalize(category.Name);
+        category.SetName(name);
         category.MoveTo(position);
         return category;
     }
 
     /// <summary>The key two names are compared by, so "dairy" and " Dairy " are the same category.</summary>
     public static string Normalize(string name) => name.Trim().ToUpperInvariant();
+
+    /// <summary>Gives the category a new name under the same rules as <see cref="Create"/>; its position is unchanged.</summary>
+    public void Rename(string name) => SetName(name);
 
     public void MoveTo(int position)
     {
@@ -61,5 +63,12 @@ public sealed class GroceryCategory : AuditableEntity
         }
 
         Position = position;
+    }
+
+    private void SetName(string name)
+    {
+        var trimmed = Guard.RequiredText(name, MaxNameLength, "Category name");
+        Name = trimmed;
+        NormalizedName = Normalize(trimmed);
     }
 }

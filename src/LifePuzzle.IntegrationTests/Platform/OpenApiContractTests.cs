@@ -301,6 +301,7 @@ public class OpenApiContractTests : IClassFixture<IntegrationTestWebAppFactory>
         Assert.True(paths.GetProperty(categories + "/order").TryGetProperty("put", out _));
         var byId = paths.GetProperty(categories + "/{categoryId}");
         Assert.True(byId.TryGetProperty("get", out _));
+        Assert.True(byId.TryGetProperty("put", out _));
         Assert.True(byId.TryGetProperty("delete", out _));
     }
 

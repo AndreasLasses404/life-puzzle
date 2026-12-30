@@ -144,6 +144,126 @@ public class GroceryCategoriesTests : IClassFixture<IntegrationTestWebAppFactory
     }
 
     [Fact]
+    public async Task RenameCategory_ReturnsTheRenamedCategory_AndItemsShowTheNewName()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        await AddAsync(household.Id, list.Id, "Bakery");
+        var dairy = await AddAsync(household.Id, list.Id, "Dairy");
+        await PostItemAsync(household.Id, list.Id, "Milk", "dairy");
+
+        var response = await RenameAsync(household.Id, list.Id, dairy.Id, "  Milk products ");
+
+        var renamed = await ApiClientExtensions.ReadOkAsync<GroceryCategoryResponse>(response);
+        Assert.Equal((dairy.Id, list.Id, "Milk products", 1), (renamed.Id, renamed.GroceryListId, renamed.Name, renamed.Position));
+        var detail = await GetDetailAsync(household.Id, list.Id);
+        Assert.Equal("Milk products", Assert.Single(detail.Items).Category);
+        Assert.Equal(["Bakery", "Milk products"], detail.Categories.Select(c => c.Name));
+        var items = await _client.GetFromJsonAsync<LifePuzzle.Contracts.Common.PagedResponse<GroceryItemResponse>>($"{ListUrl(household.Id, list.Id)}/items");
+        Assert.Equal("Milk products", Assert.Single(items!.Items).Category);
+    }
+
+    [Fact]
+    public async Task RenameCategory_ToANewCapitalisationOfItsOwnName_Succeeds()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        var dairy = await AddAsync(household.Id, list.Id, "dairy");
+
+        var response = await RenameAsync(household.Id, list.Id, dairy.Id, "Dairy");
+
+        Assert.Equal("Dairy", (await ApiClientExtensions.ReadOkAsync<GroceryCategoryResponse>(response)).Name);
+        Assert.Equal("Dairy", Assert.Single((await GetDetailAsync(household.Id, list.Id)).Categories).Name);
+    }
+
+    [Fact]
+    public async Task RenameCategory_ToTheSameName_ReturnsTheCategoryUnchanged()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        var dairy = await AddAsync(household.Id, list.Id, "Dairy");
+
+        var response = await RenameAsync(household.Id, list.Id, dairy.Id, " Dairy ");
+
+        Assert.Equal(dairy, await ApiClientExtensions.ReadOkAsync<GroceryCategoryResponse>(response));
+    }
+
+    [Fact]
+    public async Task RenameCategory_ToAnotherCategorysNameIgnoringCase_ReturnsConflictAndChangesNothing()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        await AddAsync(household.Id, list.Id, "Bakery");
+        var dairy = await AddAsync(household.Id, list.Id, "Dairy");
+
+        var response = await RenameAsync(household.Id, list.Id, dairy.Id, " bAKERY ");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(["Bakery", "Dairy"], (await GetDetailAsync(household.Id, list.Id)).Categories.Select(c => c.Name));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("NAME_TOO_LONG")]
+    public async Task RenameCategory_InvalidName_ReturnsBadRequest(string name)
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        var dairy = await AddAsync(household.Id, list.Id, "Dairy");
+
+        var response = await RenameAsync(household.Id, list.Id, dairy.Id, name == "NAME_TOO_LONG" ? new string('x', 51) : name);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Dairy", Assert.Single((await GetDetailAsync(household.Id, list.Id)).Categories).Name);
+    }
+
+    [Fact]
+    public async Task RenameCategory_Unknown_ReturnsNotFound()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        var other = await _client.CreateGroceryListAsync(household.Id, "Other");
+        var otherCategory = await AddAsync(household.Id, other.Id, "Dairy");
+
+        var unknownCategory = await RenameAsync(household.Id, list.Id, Guid.NewGuid(), "Bakery");
+        var categoryOfAnotherList = await RenameAsync(household.Id, list.Id, otherCategory.Id, "Bakery");
+        var unknownList = await RenameAsync(household.Id, Guid.NewGuid(), Guid.NewGuid(), "Bakery");
+
+        Assert.Equal(HttpStatusCode.NotFound, unknownCategory.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, categoryOfAnotherList.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknownList.StatusCode);
+    }
+
+    [Fact]
+    public async Task RenameCategory_OfAnotherHouseholdsList_ReturnsNotFound()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var other = await _client.CreateHouseholdAsync();
+        var otherList = await _client.CreateGroceryListAsync(other.Id);
+        var category = await AddAsync(other.Id, otherList.Id, "Dairy");
+
+        var response = await RenameAsync(household.Id, otherList.Id, category.Id, "Bakery");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("Dairy", Assert.Single((await GetDetailAsync(other.Id, otherList.Id)).Categories).Name);
+    }
+
+    [Fact]
+    public async Task RenameCategory_OnADoneList_Succeeds()
+    {
+        var household = await _client.CreateHouseholdAsync();
+        var list = await _client.CreateGroceryListAsync(household.Id);
+        var dairy = await AddAsync(household.Id, list.Id, "Dairy");
+        var done = await _client.SetGroceryListStatusAsync(household.Id, list.Id, nameof(GroceryListStatus.Done));
+        Assert.Equal(HttpStatusCode.OK, done.StatusCode);
+
+        var response = await RenameAsync(household.Id, list.Id, dairy.Id, "Bakery");
+
+        Assert.Equal("Bakery", (await ApiClientExtensions.ReadOkAsync<GroceryCategoryResponse>(response)).Name);
+    }
+
+    [Fact]
     public async Task Detail_ShowsEmptyCategoriesInStoredOrder()
     {
         var household = await _client.CreateHouseholdAsync();
@@ -491,6 +611,9 @@ public class GroceryCategoriesTests : IClassFixture<IntegrationTestWebAppFactory
 
     private Task<HttpResponseMessage> PostCategoryAsync(Guid householdId, Guid listId, string name) =>
         _client.PostAsJsonAsync($"{ListUrl(householdId, listId)}/categories", new CreateGroceryCategoryRequest { Name = name });
+
+    private Task<HttpResponseMessage> RenameAsync(Guid householdId, Guid listId, Guid categoryId, string name) =>
+        _client.PutAsJsonAsync(CategoryUrl(householdId, listId, categoryId), new UpdateGroceryCategoryRequest { Name = name });
 
     private Task<HttpResponseMessage> ReorderAsync(Guid householdId, Guid listId, params Guid[] categoryIds) =>
         _client.PutAsJsonAsync($"{ListUrl(householdId, listId)}/categories/order", new ReorderGroceryCategoriesRequest { CategoryIds = categoryIds });
