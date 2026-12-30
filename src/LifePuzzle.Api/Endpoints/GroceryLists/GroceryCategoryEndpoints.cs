@@ -5,6 +5,7 @@ using LifePuzzle.Application.Queries.GetGroceryCategoryById;
 using LifePuzzle.Application.Services.CreateGroceryCategory;
 using LifePuzzle.Application.Services.DeleteGroceryCategory;
 using LifePuzzle.Application.Services.ReorderGroceryCategories;
+using LifePuzzle.Application.Services.UpdateGroceryCategory;
 using LifePuzzle.Contracts.GroceryLists;
 
 namespace LifePuzzle.Api.Endpoints.GroceryLists;
@@ -35,6 +36,14 @@ public sealed class GroceryCategoryEndpoints : IEndpoint
             .WithName("ReorderGroceryCategories")
             .WithSummary("Store a new order for the list's categories; the ids must be exactly the list's current categories.")
             .Produces<IReadOnlyList<GroceryCategoryResponse>>(StatusCodes.Status200OK)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
+        group.MapPut("/{categoryId:guid}", UpdateGroceryCategoryAsync)
+            .WithName("UpdateGroceryCategory")
+            .WithSummary("Rename a category; the new name is unique within the list ignoring case. Its position is unchanged.")
+            .Produces<GroceryCategoryResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
@@ -74,6 +83,20 @@ public sealed class GroceryCategoryEndpoints : IEndpoint
                 new { householdId, groceryListId, categoryId = result.Value.Id },
                 result.Value)
             : result.ToProblem();
+    }
+
+    private static async Task<IResult> UpdateGroceryCategoryAsync(
+        Guid householdId,
+        Guid groceryListId,
+        Guid categoryId,
+        UpdateGroceryCategoryRequest request,
+        IUpdateGroceryCategoryService service,
+        CancellationToken cancellationToken)
+    {
+        var result = await service.ExecuteAsync(
+            new UpdateGroceryCategoryCommand(CategoryKey(householdId, groceryListId, categoryId), request),
+            cancellationToken);
+        return result.IsSuccess ? Results.Ok(result.Value) : result.ToProblem();
     }
 
     private static async Task<IResult> ReorderGroceryCategoriesAsync(

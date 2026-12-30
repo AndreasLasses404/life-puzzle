@@ -5,6 +5,7 @@ using LifePuzzle.Application.Repositories;
 using LifePuzzle.Application.Services.CreateGroceryCategory;
 using LifePuzzle.Application.Services.DeleteGroceryCategory;
 using LifePuzzle.Application.Services.ReorderGroceryCategories;
+using LifePuzzle.Application.Services.UpdateGroceryCategory;
 using LifePuzzle.Contracts.GroceryLists;
 using LifePuzzle.Domain.GroceryLists;
 using Moq;
@@ -105,6 +106,128 @@ public class GroceryCategoryServicesTests
             CancellationToken.None);
 
         Assert.Equal("GroceryList.NotFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task Update_RenamesSavesThenNotifiesWithTheReturnedResponse()
+    {
+        var a = Category("Bakery", 0);
+        var b = Category("Dairy", 1);
+        SetCategories(a, b);
+        SetCategory(b);
+        var sequence = new MockSequence();
+        _categoryRepository.InSequence(sequence).Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        _notifier.InSequence(sequence).Setup(n => n.GroceryCategoryUpdatedAsync(_householdId, It.IsAny<GroceryCategoryResponse>())).Returns(Task.CompletedTask);
+
+        var result = await UpdateService().ExecuteAsync(UpdateCommand(b.Id, "  Milk products "), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal((b.Id, _list.Id, "Milk products", 1), (result.Value.Id, result.Value.GroceryListId, result.Value.Name, result.Value.Position));
+        Assert.Equal("Milk products", b.Name);
+        _notifier.Verify(n => n.GroceryCategoryUpdatedAsync(_householdId, result.Value), Times.Once);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Update_DuplicateOfAnotherCategoryIgnoringCase_ReturnsConflictAndChangesNothing()
+    {
+        var a = Category("Bakery", 0);
+        var b = Category("Dairy", 1);
+        SetCategories(a, b);
+        SetCategory(b);
+
+        var result = await UpdateService().ExecuteAsync(UpdateCommand(b.Id, " bAKERY "), CancellationToken.None);
+
+        Assert.Equal("GroceryCategory.AlreadyExists", result.Error!.Code);
+        Assert.Equal("Dairy", b.Name);
+        _categoryRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Update_NewCapitalisationOfItsOwnName_Succeeds()
+    {
+        var a = Category("dairy", 0);
+        SetCategories(a);
+        SetCategory(a);
+
+        var result = await UpdateService().ExecuteAsync(UpdateCommand(a.Id, "Dairy"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal("Dairy", a.Name);
+        _categoryRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        _notifier.Verify(n => n.GroceryCategoryUpdatedAsync(_householdId, result.Value), Times.Once);
+    }
+
+    [Fact]
+    public async Task Update_ToTheCurrentName_ReturnsItWithoutSavingOrNotifying()
+    {
+        var a = Category("Dairy", 2);
+        SetCategories(a);
+        SetCategory(a);
+
+        var result = await UpdateService().ExecuteAsync(UpdateCommand(a.Id, " Dairy "), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(("Dairy", 2, a.Id), (result.Value.Name, result.Value.Position, result.Value.Id));
+        _categoryRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Update_LostRaceOnUniqueIndex_ReturnsConflictWithoutNotifying()
+    {
+        var a = Category("Dairy", 0);
+        SetCategories(a);
+        SetCategory(a);
+        _categoryRepository.Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new PersistenceConflictException("duplicate", new InvalidOperationException()));
+
+        var result = await UpdateService().ExecuteAsync(UpdateCommand(a.Id, "Bakery"), CancellationToken.None);
+
+        Assert.Equal("GroceryCategory.AlreadyExists", result.Error!.Code);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("NAME_TOO_LONG")]
+    public async Task Update_InvalidName_ReturnsValidationError(string name)
+    {
+        var a = Category("Dairy", 0);
+        SetCategories(a);
+        SetCategory(a);
+
+        var result = await UpdateService().ExecuteAsync(
+            UpdateCommand(a.Id, name == "NAME_TOO_LONG" ? new string('a', GroceryCategory.MaxNameLength + 1) : name),
+            CancellationToken.None);
+
+        Assert.Equal("GroceryCategory.InvalidName", result.Error!.Code);
+        Assert.Equal("Dairy", a.Name);
+        _categoryRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        _notifier.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Update_ListMissing_ReturnsNotFound()
+    {
+        var command = new UpdateGroceryCategoryCommand(
+            new GroceryCategoryKey(new GroceryListKey(_householdId, Guid.NewGuid()), Guid.NewGuid()),
+            new UpdateGroceryCategoryRequest { Name = "Dairy" });
+
+        var result = await UpdateService().ExecuteAsync(command, CancellationToken.None);
+
+        Assert.Equal("GroceryList.NotFound", result.Error!.Code);
+    }
+
+    [Fact]
+    public async Task Update_CategoryMissing_ReturnsNotFound()
+    {
+        var result = await UpdateService().ExecuteAsync(UpdateCommand(Guid.NewGuid(), "Dairy"), CancellationToken.None);
+
+        Assert.Equal("GroceryCategory.NotFound", result.Error!.Code);
+        _notifier.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -229,6 +352,14 @@ public class GroceryCategoryServicesTests
     }
 
     private CreateGroceryCategoryService CreateService() => new(_listRepository.Object, _categoryRepository.Object, _notifier.Object);
+
+    private UpdateGroceryCategoryService UpdateService() => new(_listRepository.Object, _categoryRepository.Object, _notifier.Object);
+
+    private UpdateGroceryCategoryCommand UpdateCommand(Guid categoryId, string name) =>
+        new(new GroceryCategoryKey(_key, categoryId), new UpdateGroceryCategoryRequest { Name = name });
+
+    private void SetCategory(GroceryCategory category) =>
+        _categoryRepository.Setup(r => r.GetAsync(_list.Id, category.Id, It.IsAny<CancellationToken>())).ReturnsAsync(category);
 
     private DeleteGroceryCategoryService DeleteService() => new(_listRepository.Object, _categoryRepository.Object, _notifier.Object);
 

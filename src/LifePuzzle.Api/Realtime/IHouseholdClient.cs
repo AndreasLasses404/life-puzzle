@@ -24,6 +24,9 @@ public interface IHouseholdClient
 
     Task GroceryCategoryCreated(GroceryCategoryResponse category);
 
+    /// <summary>A category was renamed: clients should update the category name of that list's items that carried the old name.</summary>
+    Task GroceryCategoryUpdated(GroceryCategoryResponse category);
+
     Task GroceryCategoryDeleted(GroceryCategoryDeletedEvent deleted);
 
     Task GroceryCategoriesReordered(GroceryCategoriesReorderedEvent reordered);

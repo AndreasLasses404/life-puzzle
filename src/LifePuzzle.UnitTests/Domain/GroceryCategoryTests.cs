@@ -42,6 +42,43 @@ public class GroceryCategoryTests
     }
 
     [Fact]
+    public void Rename_TrimsAndNormalisesTheNameAndKeepsTheRest()
+    {
+        var listId = Guid.NewGuid();
+        var category = GroceryCategory.Create(listId, "Dairy", 3);
+        var id = category.Id;
+
+        category.Rename("  Fish & meat ");
+
+        Assert.Equal("Fish & meat", category.Name);
+        Assert.Equal(GroceryCategory.Normalize("fish & meat"), category.NormalizedName);
+        Assert.Equal((id, listId, 3), (category.Id, category.GroceryListId, category.Position));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Rename_BlankName_ThrowsAndKeepsTheName(string? name)
+    {
+        var category = GroceryCategory.Create(Guid.NewGuid(), "Dairy", 0);
+
+        Assert.Throws<DomainException>(() => category.Rename(name!));
+        Assert.Equal(("Dairy", GroceryCategory.Normalize("Dairy")), (category.Name, category.NormalizedName));
+    }
+
+    [Fact]
+    public void Rename_NameOverTheLimit_Throws_AndExactlyTheLimitIsAccepted()
+    {
+        var category = GroceryCategory.Create(Guid.NewGuid(), "Dairy", 0);
+
+        Assert.Throws<DomainException>(() => category.Rename(new string('a', GroceryCategory.MaxNameLength + 1)));
+        Assert.Equal("Dairy", category.Name);
+        category.Rename(new string('a', GroceryCategory.MaxNameLength));
+        Assert.Equal(GroceryCategory.MaxNameLength, category.Name.Length);
+    }
+
+    [Fact]
     public void MoveTo_NegativePosition_Throws()
     {
         var category = GroceryCategory.Create(Guid.NewGuid(), "Dairy", 0);

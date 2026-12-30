@@ -11,6 +11,7 @@
 @invitationId = 00000000-0000-0000-0000-000000000000
 @groceryListId = 00000000-0000-0000-0000-000000000000
 @groceryItemId = 00000000-0000-0000-0000-000000000000
+@groceryCategoryId = 00000000-0000-0000-0000-000000000000
 @pantryItemId = 00000000-0000-0000-0000-000000000000
 @scheduleEventId = 00000000-0000-0000-0000-000000000000
 
@@ -236,6 +237,13 @@ Content-Type: application/json
 ###
 DELETE {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items/{{groceryItemId}}
 Authorization: Bearer {{token}}
+
+### Rename a grocery category
+PUT {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/categories/{{groceryCategoryId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Milk products" }
 
 ### Pantry <-> grocery lists
 POST {{host}}/api/households/{{householdId}}/grocery-lists/{{groceryListId}}/items
